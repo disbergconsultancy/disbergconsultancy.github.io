@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>One Line</title>
-<meta name="claude:search" content="One Line is an endless walking game in which a little figure is drawn from the same white line as the ground it walks on. The ground line itself rises to trace the hero's outline. The hero's body is a hump in the line with a head floating above it. The player jumps over toothy jaws and gaps and ducks under flying fish skeletons, on a black background with scrolling coloured panel borders. A minimalist line-art runner in the spirit of late-90s line-drawn dance videos.">
+<meta name="claude:search" content="One Line is an endless walking game in which a little figure is drawn out of the same thin white line as the ground. The line bends up into his body and legs in a four-pose walk cycle while his oval head floats above, and sharks rise out of the line and snap at him. The player taps or presses Space to jump over the sharks and the breaks in the line. A black-and-white line-art runner in the spirit of late-90s line-drawn dance videos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: playful, wordless, a little grumpy - a late-90s dance-video doodle.
-   IDEA: one thin chalk-white line on black that swells up into the hero's body, jaws and all.
-   PICTURE: full-screen canvas; the line wobbles like hand drawing; magenta comic-panel borders scroll past.
-   COLOUR and TYPE: black, chalk white #f1ecdf, one accent per stretch (magenta, cyan, saffron, violet); Caveat + Inter.
+/* VOICE: playful, wordless, a little grumpy - a late-90s line-drawn dance video.
+   IDEA: one thin light-grey line on black that bends up into the walker and the sharks.
+   PICTURE: full-screen canvas; the walker scoots through a hand-drawn 4-pose cycle, redrawn on twos so the line boils.
+   COLOUR and TYPE: black, line #e6e6e6, magenta #c2187a only on the button; Caveat + Inter.
    LAYOUT: full-bleed canvas, score top-left, start/again card centred. */
-:root{color-scheme:light dark;--bg:#0b0a0d;--ink:#f1ecdf;--ac:#c2187a}
+:root{color-scheme:light dark;--bg:#000;--ink:#e6e6e6;--ac:#c2187a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -22,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 .hud{position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;font-family:Caveat,cursive}
 .score{font-size:40px;line-height:1;font-weight:700}
 .best{font-size:22px;opacity:.85}
-.mute{pointer-events:auto;font:600 14px Inter,sans-serif;color:var(--ink);background:#0b0a0d;border:2px solid var(--ink);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
+.mute{pointer-events:auto;font:600 14px Inter,sans-serif;color:var(--ink);background:#000;border:2px solid var(--ink);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
 .mute:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .card{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
 .card h1{color:var(--ink);font:700 clamp(52px,12vw,84px)/1 Caveat,cursive;margin:0 0 8px}
@@ -43,23 +43,22 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 </div>
 <div class="card" id="card">
   <h1 id="title">One Line</h1>
-  <p id="msg">Walk the line as far as it goes. Jump the snapping jaws and the gaps, duck under the flying fish bones.</p>
+  <p id="msg">Walk the line as far as it goes. Jump over the sharks that rise out of it, and over the gaps where it breaks.</p>
   <button class="go" id="go" type="button">Start walking</button>
-  <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> jump (hold for higher) · <kbd>↓</kbd> duck<br>Touch: tap to jump, swipe down and hold to duck</div>
+  <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · hold for a higher jump</div>
 </div>
 <script>
 {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
-const COLS = ['#c2187a','#139bbf','#d99a12','#7b3fd1'];
-const STRETCH = 400; // metres per colour
+const LINE = '#e6e6e6';
 let W = 0, H = 0, k = 1, base = 0, dpr = 1;
 function resize(){
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
   cv.width = W * dpr; cv.height = H * dpr;
-  k = Math.max(0.6, Math.min(1.5, Math.min(H / 520, W / 640)));
-  base = H * 0.7;
+  k = Math.max(0.55, Math.min(1.5, Math.min(H / 520, W / 620)));
+  base = H * 0.68;
 }
 const ro = new ResizeObserver(resize); ro.observe(document.body); resize();
 
@@ -68,177 +67,159 @@ try { best = +localStorage.getItem('oneline-best') || 0; } catch(e) {}
 const showBest = () => { $('best').textContent = best ? 'best ' + best + ' m' : ''; };
 showBest();
 
-// ---- sound: tiny mumbles from WebAudio ----
+// ---- sound ----
 let ac = null, soundOn = true;
-function tone(f1, f2, dur, type='triangle', vol=0.12){
+function tone(f1, f2, dur, type = 'triangle', vol = 0.12){
   if (!soundOn) return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-    o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur);
+    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur);
   } catch(e) {}
 }
-function mumble(){ for (let i = 0; i < 5; i++) setTimeout(() => tone(180 + Math.random()*160, 120 + Math.random()*90, 0.09, 'sawtooth', 0.05), i * 85); }
+function mumble(){ for (let i = 0; i < 5; i++) setTimeout(() => tone(180 + Math.random() * 160, 120 + Math.random() * 90, 0.09, 'sawtooth', 0.05), i * 85); }
 $('mute').onclick = () => { soundOn = !soundOn; $('mute').textContent = soundOn ? 'Sound on' : 'Sound off'; };
 
-// ---- world (units u; screen px = u * k) ----
+// ---- the walker: four drawings of one line, studied frame by frame ----
+// Each pose runs from the ground behind him (x -40) to the ground in front (x 66);
+// y is up-negative, origin on the ground under his torso. [x, y, sharp]
+const POSES = [
+  // stand: narrow tube torso, toe loop pointing back, heel bump in front
+  [[-48,0,1],[-30,0],[-46,-7],[-34,-15],[-16,-10],[-10,-40],[-7,-68],[-6,-72,1],[8,-72,1],[9,-66],[15,-40],[22,-6],[27,0,1],[36,0],[40,-8],[46,0,1],[66,0,1]],
+  // knee up: torso curls back, knee comes forward into a round foot
+  [[-48,0,1],[-32,0],[-33,-8],[-26,-9],[-22,-4],[-28,-24],[-24,-52],[-10,-68,1],[4,-68,1],[0,-54],[8,-38],[30,-48],[46,-42],[40,-28],[14,-22],[8,-2,1],[66,0,1]],
+  // reach: leg shoots out straight, foot tipped up
+  [[-48,0,1],[-32,0],[-33,-8],[-26,-9],[-22,-4],[-30,-26],[-22,-52],[-8,-64,1],[6,-64,1],[0,-50],[10,-28],[46,-22],[62,-30],[58,-10],[20,-8],[16,0,1],[66,0,1]],
+  // sit: tall torso, folded leg makes a dome at the base
+  [[-48,0,1],[-34,0],[-44,-9],[-32,-15],[-18,-10],[-10,-40],[-4,-68],[-2,-72,1],[10,-72,1],[12,-64],[20,-36],[26,-8],[30,0,1],[38,0],[42,-9],[48,0,1],[66,0,1]]
+];
+const HEADS = [[6,-104],[0,-100],[4,-96],[8,-104]];
+const DOME = [0, 0, 0, 1];
+const STRIDE = 120; // world units per full cycle
+
+// ---- world ----
 let state = 'menu', dist = 0, speed = 260, obs = [], nextAt = 0, t = 0;
-let py = 0, vy = 0, grounded = true, ducking = false, jumpHeld = false;
-let dead = null, deadT = 0, scribble = [], lag = 0;
-const FX = () => W / k * 0.28; // figure screen x in units
+let py = 0, vy = 0, grounded = true, jumpHeld = false, lag = 0;
+let dead = null, deadT = 0, scribble = [];
+const FX = () => W / k * 0.26;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 function reset(){
-  dist = 0; speed = 260; obs = []; nextAt = W / k + 200; t = 0;
-  py = 0; vy = 0; grounded = true; ducking = false; dead = null; deadT = 0; lag = 0;
+  dist = 0; speed = 260; obs = []; nextAt = W / k + 160; t = 0;
+  py = 0; vy = 0; grounded = true; dead = null; deadT = 0; lag = 0;
 }
 function spawn(){
   while (nextAt < dist + W / k + 300){
-    const lvl = Math.min(1, dist / 40 / 1500);
-    const r = Math.random(), x = nextAt;
+    const lvl = Math.min(1, dist / 40 / 1500), x = nextAt;
     let o;
-    if (dist < 300 && obs.length < 1) o = {type:'hill', x, w:80, h:42};
-    else if (r < 0.38) o = {type:'hill', x, w:rnd(70,95), h:rnd(42,54 + 10*lvl)};
-    else if (r < 0.68) o = {type:'gap', x, w:rnd(50, 80 + 30*lvl)};
-    else if (r < 0.88) o = {type:'fish', x, w:8, low:rnd(82,90)};
-    else o = {type:'ripple', x, w:rnd(120,200)};
+    if (Math.random() < 0.68 || obs.length < 1){
+      const h = rnd(42, 56 + 10 * lvl);
+      o = {type:'shark', x, h, w:h * 1.45, swim:rnd(40, 90), ph:rnd(0, 6)};
+    } else o = {type:'gap', x, w:rnd(50, 80 + 30 * lvl)};
     obs.push(o);
-    nextAt = x + o.w + speed * rnd(0.95, 1.7 - 0.4*lvl) + 70;
+    nextAt = x + o.w + speed * rnd(1.1, 1.9 - 0.45 * lvl) + 80;
   }
-  obs = obs.filter(o => o.x + o.w > dist - 100);
+  obs = obs.filter(o => o.x + o.w > dist - 120);
 }
-// ground height above baseline at world x (null = gap)
-function gh(x){
-  for (const o of obs){
-    if (x < o.x || x > o.x + o.w) continue;
-    const u = (x - o.x) / o.w;
-    if (o.type === 'gap') return null;
-    if (o.type === 'hill') return u < 0.35 ? o.h * u / 0.35 : o.h * Math.cos((u - 0.35) / 0.65 * Math.PI / 2);
-    if (o.type === 'ripple') return 5 * Math.sin(u * Math.PI * 6) ** 2;
-  }
+function gh(x){ // height of the ground under x: 0 on the line, null in a gap
+  for (const o of obs) if (o.type === 'gap' && x >= o.x && x <= o.x + o.w) return null;
   return 0;
+}
+const openOf = o => 0.5 + 0.5 * Math.sin(t * 7 + o.ph);
+function sharkH(o, X){ // how tall a shark is at world x, jaws included
+  if (X < o.x - 10 || X > o.x + o.w) return 0;
+  const top = o.h * (1 + 0.35 * openOf(o));
+  return X <= o.x ? top : top * (1 - (X - o.x) / o.w);
 }
 
 function die(kind){
   if (dead) return;
   dead = kind; deadT = 0; mumble();
-  scribble = Array.from({length: 7}, () => [rnd(-1,1), rnd(0.4,1)]);
+  scribble = Array.from({length: 7}, () => [rnd(-1, 1), rnd(0.4, 1)]);
   const m = Math.floor(dist / 40);
   if (m > best){ best = m; try { localStorage.setItem('oneline-best', best); } catch(e) {} }
 }
 function jump(){
-  if (state !== 'play' || dead) return;
-  if (grounded){ vy = 640; grounded = false; tone(300, 620, 0.14); }
+  if (state !== 'play' || dead || !grounded) return;
+  vy = 720; grounded = false; tone(300, 620, 0.14);
 }
 
 function update(dt){
   t += dt;
-  if (state === 'menu') { dist += 60 * dt; return; }
-  if (state === 'over') { deadT += dt; if (dead === 'fall' && py > -400) { vy -= 1900 * dt; py += vy * dt; } return; }
+  if (state === 'menu'){ dist += 70 * dt; return; }
   if (dead){
     deadT += dt;
-    if (dead === 'fall') { vy -= 1900 * dt; py += vy * dt; }
+    if (dead === 'fall'){ vy -= 1900 * dt; py += vy * dt; }
     if (deadT > 1.1 && state === 'play') gameOver();
     return;
   }
-  speed = Math.min(560, 260 + dist / 40 * 0.16);
+  speed = Math.min(540, 260 + dist / 40 * 0.15);
   dist += speed * dt; spawn();
-  lag += (Math.max(-12, Math.min(12, vy * 0.016)) - lag) * Math.min(1, dt * 12);
-  const cx = dist + FX();
-  const g = gh(cx);
+  for (const o of obs) if (o.type === 'shark') o.x -= o.swim * dt;
+  const cx = dist + FX(), g = gh(cx);
   if (!grounded){
-    vy -= (jumpHeld && vy > 0 ? 1500 : 2600) * dt;
+    vy -= (jumpHeld && vy > 0 ? 1600 : 2700) * dt;
     py += vy * dt;
-    if (g !== null && py <= g && vy <= 0 && py > g - 30){ py = g; vy = 0; grounded = true; tone(140, 90, 0.06, 'sine', 0.08); }
-  } else {
-    if (g === null){ grounded = false; vy = 0; }
-    else py = g;
-  }
-  if (py < -6) { // below the line: either in a gap or hit its wall
-    if (g !== null || py < -12) return die('fall');
-  }
-  const ahead = gh(cx + 10);
-  if (ahead !== null && py < ahead - 9) return die('trip');
-  const top = py + (ducking && grounded ? 76 : 102);
+    if (g !== null && py <= 0 && py > -30 && vy <= 0){ py = 0; vy = 0; grounded = true; tone(140, 90, 0.06, 'sine', 0.08); }
+  } else if (g === null){ grounded = false; vy = 0; }
+  lag += (Math.max(-14, Math.min(14, vy * 0.018)) - lag) * Math.min(1, dt * 12);
+  if (py < -6 && (g !== null || py < -14)) return die('fall');
   for (const o of obs){
-    if (o.type !== 'fish') continue;
-    o.x -= 50 * dt; // fish swim toward you
-    if (cx > o.x - 40 && cx < o.x + 75 && top > o.low) return die('bonk');
+    if (o.type !== 'shark') continue;
+    for (const dx of [-18, 0, 24]) if (py < sharkH(o, cx + dx) - 4){ o.x = Math.max(o.x, cx + 82); py = Math.max(0, py); return die('bite'); }
   }
 }
 
 function gameOver(){
   state = 'over';
   const m = Math.floor(dist / 40);
-  $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random()*4)];
+  $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random() * 4)];
   $('msg').textContent = m + ' metres' + (m >= best && m > 0 ? ' — a new best.' : '. Best so far: ' + best + ' m.');
   $('go').textContent = 'Walk again';
   $('keys').classList.add('hidden');
   $('card').classList.remove('hidden'); showBest(); $('go').focus();
 }
-function start(){
-  reset(); state = 'play'; $('card').classList.add('hidden'); tone(220, 440, 0.12);
-}
+function start(){ reset(); state = 'play'; $('card').classList.add('hidden'); tone(220, 440, 0.12); }
 $('go').onclick = start;
 
-// ---- input ----
+// ---- input: one button ----
 addEventListener('keydown', e => {
-  if (['Space','ArrowUp','KeyW'].includes(e.code)){
-    e.preventDefault();
-    if (state !== 'play' && !e.repeat && document.activeElement !== $('go')) return start();
-    if (!e.repeat) { jumpHeld = true; jump(); }
-  }
-  if (['ArrowDown','KeyS'].includes(e.code)){ e.preventDefault(); ducking = true; }
+  if (!['Space', 'ArrowUp', 'KeyW'].includes(e.code)) return;
+  e.preventDefault();
+  if (state !== 'play'){ if (!e.repeat && document.activeElement !== $('go')) start(); return; }
+  if (!e.repeat){ jumpHeld = true; jump(); }
 });
-addEventListener('keyup', e => {
-  if (['Space','ArrowUp','KeyW'].includes(e.code)) jumpHeld = false;
-  if (['ArrowDown','KeyS'].includes(e.code)) ducking = false;
-});
-let ty = null;
-cv.addEventListener('pointerdown', e => { if (state !== 'play') return; ty = e.clientY; jumpHeld = true; });
-cv.addEventListener('pointermove', e => { if (ty !== null && e.clientY - ty > 28){ ducking = true; } });
-const up = () => { if (ty !== null && !ducking) jump(); ty = null; jumpHeld = false; ducking = false; };
+addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) jumpHeld = false; });
+cv.addEventListener('pointerdown', e => { if (state === 'play'){ jumpHeld = true; jump(); } });
+const up = () => { jumpHeld = false; };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-// quick tap jumps on release; make a held tap jump at once too
-cv.addEventListener('pointerdown', () => setTimeout(() => { if (ty !== null && !ducking) jump(); }, 90));
 
 // ---- drawing ----
-function mix(a, b, u){
-  const p = s => [1,3,5].map(i => parseInt(s.slice(i, i+2), 16));
-  const A = p(a), B = p(b);
-  return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * u)).join(',') + ')';
-}
-function bg(){
-  const s = Math.max(0, dist) / 40 / STRETCH, i = Math.floor(s), f = Math.min(1, (s - i) * 8 > 7 ? (s - i) * 8 - 7 : 0);
-  return mix(COLS[i % COLS.length], COLS[(i + 1) % COLS.length], f);
-}
 const sx = x => (x - dist) * k, sy = h => base - h * k;
+const wob = x => 0.7 * Math.sin(x * 0.09) + 0.4 * Math.sin(x * 0.27 + 1);
+const boilSeed = () => Math.floor(t * 8); // the line is redrawn 8 times a second
+const jit = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return (v - Math.floor(v) - 0.5) * 1.4; };
 
-// The hero is not drawn on the line: the ground line itself swells up into
-// his body and boot, then drops back down to carry on as ground. Only his
-// round head floats free above the hump.
-function figure(){
-  const hf = ducking && grounded && !dead ? 0.5 : 1;
-  const ph = dist * 0.07;
-  const a = grounded && !dead ? Math.sin(ph) * 7 : 5;
-  const sw = grounded && !dead ? Math.cos(ph) * 2 : 0;
-  const Y = y => y < -12 ? -12 + (y + 12) * hf : y;
-  const outer = [
-    [-60 - a, 0, 1], [-57 - a, -10], [-47 - a, -11], [-43 - a, -3, 1], [-38, -4], [-31, -14], [-26, -32], [-20 + sw, -50],
-    [-12 + sw, -60], [0 + sw, -63], [9 + sw, -58], [13 + sw, -46], [13, -30], [14, -18], [20, -13],
-    [36 + a, -13], [47 + a, -9], [47 + a, -2], [40 + a, 0, 1]
-  ];
-  let rot = 0;
-  if (dead === 'trip') rot = Math.min(0.45, deadT * 3);
-  if (dead === 'bonk') rot = -Math.min(0.35, deadT * 3);
-  const X = FX() * k, Yb = sy(py), c = Math.cos(rot), sn = Math.sin(rot);
-  const tf = p => { const x = p[0], y = Y(p[1]); return [X + (x * c - y * sn) * k, Yb + (x * sn + y * c) * k, p[2]]; };
-  const bob = grounded && !dead ? Math.abs(Math.sin(ph)) * 3 : 0;
-  const hy = Y(-62) - 26 - bob + lag - (dead ? deadT * 70 : 0);
-  const h = tf([-2 + sw, hy]);
-  return { outer: outer.map(tf), head: { x: h[0], y: h[1], r: rot + (dead ? deadT * 6 : -0.12) } };
+function pose(){
+  let p, w = 0;
+  if (dead) { p = 3; }
+  else if (!grounded) { p = 1; }
+  else { const c = (dist / STRIDE) % 1 * 4; p = Math.floor(c); w = Math.floor((c - p) * 3) / 3; } // on twos
+  const A = POSES[p], B = POSES[(p + 1) % 4], s = boilSeed();
+  const ease = w * w * (3 - 2 * w);
+  const pts = A.map((a, i) => [a[0] + (B[i][0] - a[0]) * ease + jit(i, s), a[1] + (B[i][1] - a[1]) * ease + (a[1] ? jit(i + 40, s) : 0), ease < 0.5 ? a[2] : B[i][2]]);
+  const hA = HEADS[p], hB = HEADS[(p + 1) % 4];
+  const head = [hA[0] + (hB[0] - hA[0]) * ease, hA[1] + (hB[1] - hA[1]) * ease];
+  const dome = DOME[p] + (DOME[(p + 1) % 4] - DOME[p]) * ease;
+  return { pts, head, dome };
+}
+function toScreen(P){
+  const X = FX() * k, Yb = sy(py);
+  const rot = 0;
+  const c = Math.cos(rot), sn = Math.sin(rot);
+  return p => [X + (p[0] * c - p[1] * sn) * k, Yb + (p[0] * sn + p[1] * c) * k, p[2]];
 }
 function trace(pts){
   for (let i = 1; i < pts.length - 1; i++){
@@ -249,68 +230,85 @@ function trace(pts){
   const e = pts[pts.length - 1]; ctx.lineTo(e[0], e[1]);
 }
 
-function drawWorld(){
-  const F = figure(), cx = dist + FX(), lift = Math.max(0, py - gh(cx) || 0), aL = cx - 72 - lift * 0.7, aR = cx + 60 + lift * 0.7;
-  const wob = x => 0.8 * Math.sin(x * 0.11) + 0.5 * Math.sin(x * 0.31 + 1);
-  const heel = F.outer[0], toe = F.outer[F.outer.length - 1];
-  let done = false, pen = false;
-  ctx.beginPath();
-  for (let x = dist - 10; x <= dist + W / k + 10; x += 3){
-    if (!done && x >= aL){
-      done = true;
-      const gL = gh(aL), gR = gh(aR);
-      if (pen && gL !== null){
-        ctx.lineTo(sx(aL), sy(gL));
-        ctx.quadraticCurveTo(sx(aL) + (16 + lift * 0.4) * k, sy(gL), heel[0], heel[1]);
-      } else ctx.moveTo(heel[0], heel[1]);
-      trace(F.outer);
-      if (gR !== null){ ctx.quadraticCurveTo(sx(aR) - (16 + lift * 0.4) * k, sy(gR), sx(aR), sy(gR)); pen = true; }
-      else pen = false;
-      x = aR; continue;
+// A shark is a stretch of the line: a wall, open jaws, a sloping back.
+function sharkPath(o, deco){
+  const op = openOf(o), x = o.x, h = o.h;
+  const lo = [x + 2 - 10 * op, h * (0.75 - 0.25 * op)];
+  const bk = [x + h * (0.3 + 0.05 * op), h * (0.6 - 0.2 * op)];
+  const upT = [x - 12 * op, h * (1 + 0.35 * op)];
+  const P = ([a, b]) => [sx(a), sy(b)];
+  ctx.lineTo(...P([x, 0])); ctx.lineTo(...P(lo)); ctx.lineTo(...P(bk)); ctx.lineTo(...P(upT));
+  ctx.lineTo(...P([x + o.w, 0]));
+  deco.push(() => {
+    ctx.beginPath();
+    const ticks = (a, b, n, sgn) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = -dy / L * sgn, ny = dx / L * sgn;
+      for (let i = 1; i <= n; i++){ const u = i / (n + 1), px = a[0] + dx * u, pyy = a[1] + dy * u; ctx.moveTo(...P([px, pyy])); ctx.lineTo(...P([px + nx * 5, pyy + ny * 5])); }
+    };
+    ticks(upT, bk, 3, 1); ticks(lo, bk, 2, -1);
+    for (const f of [0.42, 0.55]){
+      const ex = upT[0] + (x + o.w - upT[0]) * f, ey = upT[1] * (1 - f) - 7;
+      ctx.moveTo(...P([ex, ey])); ctx.lineTo(...P([ex + 2.5, ey - 1.5]));
     }
-    const g = gh(x);
-    if (g === null){
-      if (pen){ ctx.lineTo(sx(x), sy(-6)); pen = false; }
-      continue;
-    }
-    if (!pen){ ctx.moveTo(sx(x), sy(gh(x - 3) === null ? -6 : g)); pen = true; }
-    ctx.lineTo(sx(x), sy(g + wob(x)));
-  }
-  ctx.stroke();
-  drawHead(F.head);
-  for (const o of obs){
-    if (o.type === 'hill'){ // the line's toothy jaw: teeth inside the steep edge, one eye
-      ctx.beginPath();
-      for (let i = 1; i <= 5; i++){ // teeth: little triangles hanging off the steep edge
-        const u = 0.055 * i, xe = o.x + u * o.w, ye = o.h * u / 0.35;
-        ctx.moveTo(sx(xe - 1), sy(ye + 1.5)); ctx.lineTo(sx(xe + 8), sy(Math.max(3, ye - 4))); ctx.lineTo(sx(xe + 2.5), sy(ye + 7));
-      }
-      ctx.stroke();
-      ctx.beginPath(); ctx.arc(sx(o.x + 0.42 * o.w), sy(o.h * 0.72), 2.2 * k, 0, 7); ctx.stroke();
-    }
-    if (o.type === 'fish') drawFish(sx(o.x), sy(o.low + 15) + Math.sin(t * 4 + o.x) * 3 * k);
-  }
-  if (dead) drawBubble(F.head.x + 80 * k, F.head.y - 30 * k);
+    ctx.stroke();
+  });
 }
 
-function drawHead(h){
-  ctx.save(); ctx.translate(h.x, h.y); ctx.scale(k, k); ctx.rotate(h.r);
-  ctx.beginPath(); ctx.ellipse(0, 0, 21, 15, 0, 0, Math.PI * 2);
-  ctx.moveTo(11, -12); ctx.quadraticCurveTo(17, -19, 15, -27); ctx.lineTo(21, -24);
-  ctx.moveTo(13, -3); ctx.arc(11, -3, 2, 0, 7);
-  ctx.stroke(); ctx.restore();
-}
-function drawFish(x, y){ // skeleton facing left, toward the hero
-  ctx.save(); ctx.translate(x, y); ctx.scale(k * 1.5, k * 1.5); ctx.lineWidth = 2.2;
+function drawWorld(){
+  const F = pose(), tf = toScreen(), pts = F.pts.map(tf);
+  const cx = dist + FX(), lift = Math.max(0, py), deco = [];
+  const ins = [{a: cx - 48 - lift * 0.35, b: cx + 66 + lift * 0.35, fig: true}];
+  const loose = [];
+  for (const o of obs){
+    if (o.type !== 'shark') continue;
+    const s = {a: o.x - 14, b: o.x + o.w + 2, o};
+    if (s.b > ins[0].a && s.a < ins[0].b) loose.push(o); else ins.push(s);
+  }
+  ins.sort((p, q) => p.a - q.a);
+  let pen = false, j = 0;
   ctx.beginPath();
-  ctx.moveTo(4, -10); ctx.quadraticCurveTo(-12, -12, -20, 0); ctx.quadraticCurveTo(-12, 10, 4, 9); ctx.lineTo(4, -10);
-  ctx.moveTo(-18, 0); for (let i = 0; i < 5; i++) ctx.lineTo(-15 + i * 3, i % 2 ? 0 : 4);
-  ctx.moveTo(-7.5, -4); ctx.arc(-9, -4, 1.5, 0, 7);
-  ctx.moveTo(4, 0); ctx.lineTo(38, 0);
-  for (let i = 0; i < 7; i++){ const rx = 9 + i * 4, rh = 8 - i * 0.7; ctx.moveTo(rx, -rh); ctx.lineTo(rx, rh); }
-  ctx.moveTo(38, 0); ctx.lineTo(47, -8); ctx.lineTo(44, 0); ctx.lineTo(47, 8); ctx.lineTo(38, 0);
+  for (let x = dist - 10; x <= dist + W / k + 10; x += 3){
+    if (j < ins.length && x >= ins[j].a){
+      const I = ins[j++], gL = gh(I.a), gR = gh(I.b);
+      if (pen && gL !== null) ctx.lineTo(sx(I.a), sy(wob(I.a))); else ctx.moveTo(sx(I.a), sy(gL === null ? -6 : 0));
+      if (I.fig){
+        if (lift > 1){ // in the air the line stretches from the ground straight up to his feet
+          const body = pts.slice(1, -1);
+          ctx.quadraticCurveTo(sx(I.a) + 10 * k, sy(0), body[0][0], body[0][1]);
+          trace([body[0], ...body.slice(1)]);
+          if (gR !== null) ctx.quadraticCurveTo(sx(I.b) - 10 * k, sy(0), sx(I.b), sy(wob(I.b)));
+        } else {
+          ctx.lineTo(pts[0][0], pts[0][1]); trace(pts);
+          if (gR !== null) ctx.lineTo(sx(I.b), sy(wob(I.b)));
+        }
+      } else sharkPath(I.o, deco);
+      pen = gR !== null || !I.fig;
+      x = I.b; continue;
+    }
+    const g = gh(x);
+    if (g === null){ if (pen){ ctx.lineTo(sx(x), sy(-6)); pen = false; } continue; }
+    if (!pen){ ctx.moveTo(sx(x), sy(gh(x - 3) === null ? -6 : 0)); pen = true; }
+    ctx.lineTo(sx(x), sy(wob(x)));
+  }
+  ctx.stroke();
+  for (const o of loose){ ctx.beginPath(); ctx.moveTo(sx(o.x - 14), sy(0)); sharkPath(o, deco); ctx.stroke(); }
+  deco.forEach(f => f());
+  if (F.dome > 0.05){ // the folded leg under the sitting pose
+    const d = [[-30, 0], [-6, -20 * F.dome], [20, 0]].map(tf);
+    ctx.beginPath(); ctx.moveTo(d[0][0], d[0][1]); ctx.quadraticCurveTo(d[1][0], d[1][1] * 1 + (d[1][1] - d[0][1]), d[2][0], d[2][1]); ctx.stroke();
+  }
+  // floating head
+  const hy = F.head[1] + lag - (dead ? deadT * 80 : 0) + (grounded && !dead ? Math.sin(dist / STRIDE * Math.PI * 4) * 1.5 : 0);
+  const h = tf([F.head[0], hy]);
+  ctx.save(); ctx.translate(h[0], h[1]); ctx.scale(k, k); ctx.rotate(dead ? deadT * 5 : 0);
+  const s = boilSeed();
+  ctx.beginPath(); ctx.ellipse(jit(1, s) * 0.5, 0, 33 + jit(2, s) * 0.6, 23, -0.04, 0, Math.PI * 2);
+  ctx.moveTo(16, -20); ctx.quadraticCurveTo(19, -29, 25, -35);
+  ctx.moveTo(22, -8); ctx.lineTo(22.5, 1);
   ctx.stroke(); ctx.restore();
+  if (dead) drawBubble(h[0] + 100 * k, h[1] - 10 * k);
 }
+
 function drawBubble(x, y){
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
   const s = Math.min(1, deadT * 6);
@@ -326,16 +324,9 @@ let last = performance.now();
 function frame(now){
   const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now;
   update(dt);
-  const col = bg();
-  document.documentElement.style.setProperty('--ac', col);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#0b0a0d'; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = col; ctx.lineWidth = 6 * k; ctx.lineCap = 'butt';
-  ctx.beginPath();
-  for (let px = Math.ceil(dist / 620) * 620; px < dist + W / k + 10; px += 620){ ctx.moveTo(sx(px), 0); ctx.lineTo(sx(px), H); }
-  ctx.moveTo(0, base + 70 * k); ctx.lineTo(W, base + 70 * k);
-  ctx.stroke();
-  ctx.strokeStyle = '#f1ecdf'; ctx.lineWidth = 3.2 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = LINE; ctx.lineWidth = 3 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   drawWorld();
   $('score').textContent = (state === 'menu' ? 0 : Math.floor(dist / 40)) + ' m';
   requestAnimationFrame(frame);
