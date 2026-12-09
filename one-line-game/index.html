@@ -13,7 +13,7 @@
    PICTURE: full-screen canvas; the walker scoots through a hand-drawn 4-pose cycle, redrawn on twos so the line boils.
    COLOUR and TYPE: black, line #e6e6e6, magenta #c2187a only on the button; Caveat + Inter.
    LAYOUT: full-bleed canvas, score top-left, start/again card centred. */
-:root{color-scheme:light dark;--bg:#000;--ink:#e6e6e6;--ac:#c2187a}
+:root{color-scheme:light dark;--bg:#000;--ink:#c8c8c8;--ac:#c8c8c8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -27,7 +27,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 .card{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
 .card h1{color:var(--ink);font:700 clamp(52px,12vw,84px)/1 Caveat,cursive;margin:0 0 8px}
 .card p{margin:0 auto 18px;max-width:34ch;font-size:16px}
-.go{font:700 28px Caveat,cursive;color:#fff;background:var(--ac);border:0;border-radius:40px;min-height:52px;padding:0 34px;cursor:pointer;transition:transform .15s}
+.go{font:700 28px Caveat,cursive;color:var(--ink);background:transparent;border:3px solid var(--ink);border-radius:40px;min-height:52px;padding:0 34px;cursor:pointer;transition:transform .15s}
 .go:hover{transform:scale(1.05)}
 .keys{margin-top:18px;font-size:14px;opacity:.9}
 kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;padding:1px 6px}
@@ -51,13 +51,13 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
-const LINE = '#e6e6e6';
+const LINE = '#c8c8c8';
 let W = 0, H = 0, k = 1, base = 0, dpr = 1;
 function resize(){
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
   cv.width = W * dpr; cv.height = H * dpr;
-  k = Math.max(0.55, Math.min(1.5, Math.min(H / 520, W / 620)));
+  k = Math.max(0.5, Math.min(1.4, Math.min(H / 560, W / 680)));
   base = H * 0.68;
 }
 const ro = new ResizeObserver(resize); ro.observe(document.body); resize();
@@ -82,26 +82,44 @@ function tone(f1, f2, dur, type = 'triangle', vol = 0.12){
 function mumble(){ for (let i = 0; i < 5; i++) setTimeout(() => tone(180 + Math.random() * 160, 120 + Math.random() * 90, 0.09, 'sawtooth', 0.05), i * 85); }
 $('mute').onclick = () => { soundOn = !soundOn; $('mute').textContent = soundOn ? 'Sound on' : 'Sound off'; };
 
-// ---- the walker: four drawings of one line, studied frame by frame ----
-// Each pose runs from the ground behind him (x -40) to the ground in front (x 66);
-// y is up-negative, origin on the ground under his torso. [x, y, sharp]
-const POSES = [
-  // stand: narrow tube torso, toe loop pointing back, heel bump in front
-  [[-48,0,1],[-30,0],[-46,-7],[-34,-15],[-16,-10],[-10,-40],[-7,-68],[-6,-72,1],[8,-72,1],[9,-66],[15,-40],[22,-6],[27,0,1],[36,0],[40,-8],[46,0,1],[66,0,1]],
-  // knee up: torso curls back, knee comes forward into a round foot
-  [[-48,0,1],[-32,0],[-33,-8],[-26,-9],[-22,-4],[-28,-24],[-24,-52],[-10,-68,1],[4,-68,1],[0,-54],[8,-38],[30,-48],[46,-42],[40,-28],[14,-22],[8,-2,1],[66,0,1]],
-  // reach: leg shoots out straight, foot tipped up
-  [[-48,0,1],[-32,0],[-33,-8],[-26,-9],[-22,-4],[-30,-26],[-22,-52],[-8,-64,1],[6,-64,1],[0,-50],[10,-28],[46,-22],[62,-30],[58,-10],[20,-8],[16,0,1],[66,0,1]],
-  // sit: tall torso, folded leg makes a dome at the base
-  [[-48,0,1],[-34,0],[-44,-9],[-32,-15],[-18,-10],[-10,-40],[-4,-68],[-2,-72,1],[10,-72,1],[12,-64],[20,-36],[26,-8],[30,0,1],[38,0],[42,-9],[48,0,1],[66,0,1]]
+// ---- the walker: six drawings traced from the reference, frame by frame ----
+// Coordinates are in reference pixels (ground at y 575, torso 315 px tall) and
+// converted to world units. Each drawing is one stretch of the ground line: it
+// leaves the ground in front, runs back along the foot, up the back, over the
+// open neck, down the front and returns to the ground. [x, y, sharp]
+const S = 0.254, GY = 575;
+const DRAWINGS = [
+  { name:'stand', hold:2, neck:218,
+    pts:[[270,575,1],[292,570],[300,547,1],[262,525],[205,512],[178,506,1],[172,522],[150,530],[118,528],[107,505],[118,470],[150,390],[190,262,1],[246,265,1],[256,330],[275,420],[320,512,1],[365,515],[392,525],[402,552],[412,575,1]],
+    head:{c:[222,138], rx:125, ry:85, tilt:-0.04, ant:[[285,58],[300,30],[325,8]], eye:[[315,140],[317,165]]} },
+  { name:'lean', hold:1, neck:225,
+    pts:[[230,575,1],[234,560],[248,537,1],[200,530],[130,515],[100,488],[93,430],[120,350],[165,290],[200,252,1],[250,257,1],[238,300],[235,400,1],[265,405],[298,420],[295,450],[262,468],[255,480],[268,515],[320,520],[340,535],[338,560],[322,577,1]],
+    head:{c:[295,157], rx:135, ry:88, tilt:0.08, ant:[[370,85],[378,55],[378,28]], eye:[[386,170],[387,192]]} },
+  { name:'knee', hold:3, neck:287,
+    pts:[[180,575,1],[165,550],[190,510,1],[155,440],[160,370],[200,300],[258,257,1],[315,265,1],[285,320],[280,370],[300,395],[360,425,1],[400,390],[440,392],[455,420],[435,460],[390,480],[365,465,1],[330,450],[280,460],[240,500,1],[280,520],[295,550],[268,578,1]],
+    head:{c:[403,184], rx:141, ry:74, tilt:0.03, ant:[[485,112],[488,80],[478,52]], eye:[[498,190],[498,212]]} },
+  { name:'reach', hold:4, neck:332,
+    pts:[[130,575,1],[127,515],[150,496],[175,478],[192,420],[215,355],[258,298],[300,275,1],[365,285,1],[318,330],[300,395],[328,445],[400,455],[470,455,1],[488,395],[525,383],[550,430],[535,470],[495,478,1],[350,502],[215,527,1],[210,548],[232,575,1]],
+    head:{c:[460,177], rx:130, ry:83, tilt:0, ant:[[530,95],[540,68],[538,40]], eye:[[532,165],[533,190]]} },
+  { name:'sit', hold:4, neck:352,
+    pts:[[140,575,1],[145,500],[175,470],[210,480],[228,495],[262,448],[300,380],[318,320],[325,285,1],[380,290,1],[405,360],[425,430],[435,510,1],[470,490],[510,495],[520,520],[490,550],[460,575,1]],
+    dome:[[185,575,1],[240,510],[300,490],[370,500],[405,535],[410,575,1]],
+    head:{c:[397,100], rx:122, ry:85, tilt:0.1, ant:[[455,25],[470,10],[485,0]], eye:[[458,95],[455,118]]} },
+  { name:'settle', hold:2, neck:315,
+    pts:[[330,575,1],[337,548],[345,522],[310,495],[262,496],[220,530],[175,555],[150,540],[158,512],[200,480],[232,468],[260,420],[285,350],[290,275,1],[345,275,1],[370,330],[385,420],[382,512,1],[430,515],[445,530],[455,575,1]],
+    head:{c:[319,98], rx:129, ry:92, tilt:0.06, ant:[[405,40],[425,18],[445,0]], eye:[[390,107],[390,127]]} }
 ];
-const HEADS = [[6,-104],[0,-100],[4,-96],[8,-104]];
-const DOME = [0, 0, 0, 1];
-const STRIDE = 120; // world units per full cycle
+for (const d of DRAWINGS){ // to world units, origin on the ground under the neck
+  const U = q => [(q[0] - d.neck) * S, (q[1] - GY) * S, q[2]];
+  d.u = d.pts.map(U); if (d.dome) d.domeU = d.dome.map(U);
+  const h = d.head; d.hu = { c:U(h.c), rx:h.rx * S, ry:h.ry * S, tilt:h.tilt, ant:h.ant.map(U), eye:h.eye.map(U) };
+}
+const SEQ = DRAWINGS.flatMap((d, i) => Array(d.hold).fill(i)); // 16 frames a stride, as in the video
+const DRAW = name => DRAWINGS.find(d => d.name === name);
 
 // ---- world ----
 let state = 'menu', dist = 0, speed = 260, obs = [], nextAt = 0, t = 0;
-let py = 0, vy = 0, grounded = true, jumpHeld = false, lag = 0;
+let py = 0, vy = 0, grounded = true, jumpHeld = false, lag = 0, animT = 0;
 let dead = null, deadT = 0, scribble = [];
 const FX = () => W / k * 0.26;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -115,8 +133,8 @@ function spawn(){
     const lvl = Math.min(1, dist / 40 / 1500), x = nextAt;
     let o;
     if (Math.random() < 0.68 || obs.length < 1){
-      const h = rnd(42, 56 + 10 * lvl);
-      o = {type:'shark', x, h, w:h * 1.45, swim:rnd(40, 90), ph:rnd(0, 6)};
+      const H = rnd(30, 38 + 6 * lvl);
+      o = {type:'shark', x, H, L:H * 1.9, w:H * 1.9, swim:rnd(40, 90), ph:rnd(0, 1), age:0};
     } else o = {type:'gap', x, w:rnd(50, 80 + 30 * lvl)};
     obs.push(o);
     nextAt = x + o.w + speed * rnd(1.1, 1.9 - 0.45 * lvl) + 80;
@@ -127,11 +145,15 @@ function gh(x){ // height of the ground under x: 0 on the line, null in a gap
   for (const o of obs) if (o.type === 'gap' && x >= o.x && x <= o.x + o.w) return null;
   return 0;
 }
-const openOf = o => 0.5 + 0.5 * Math.sin(t * 7 + o.ph);
+function openOf(o){ // snap: open fast, hold, close, rest - redrawn on 8 fps like the line
+  const c = ((Math.floor(t * 8) / 8) * 0.62 + o.ph) % 1;
+  return c < 0.12 ? c / 0.12 : c < 0.42 ? 1 : c < 0.55 ? 1 - (c - 0.42) / 0.13 : 0;
+}
 function sharkH(o, X){ // how tall a shark is at world x, jaws included
-  if (X < o.x - 10 || X > o.x + o.w) return 0;
-  const top = o.h * (1 + 0.35 * openOf(o));
-  return X <= o.x ? top : top * (1 - (X - o.x) / o.w);
+  const G = sharkGeo(o), front = G.x - 0.25 * G.L * G.op;
+  if (X < front || X > G.x + G.L) return 0;
+  const top = G.H * (1 + 1.2 * G.op), knee = G.x + 0.45 * G.L;
+  return X <= knee ? top : top * (1 - (X - knee) / (G.L * 0.55));
 }
 
 function die(kind){
@@ -148,6 +170,7 @@ function jump(){
 
 function update(dt){
   t += dt;
+  animT += dt * (state === 'menu' ? 1 : speed / 240);
   if (state === 'menu'){ dist += 70 * dt; return; }
   if (dead){
     deadT += dt;
@@ -157,7 +180,7 @@ function update(dt){
   }
   speed = Math.min(540, 260 + dist / 40 * 0.15);
   dist += speed * dt; spawn();
-  for (const o of obs) if (o.type === 'shark') o.x -= o.swim * dt;
+  for (const o of obs) if (o.type === 'shark'){ o.x -= o.swim * dt; if (o.x < dist + W / k) o.age += dt; }
   const cx = dist + FX(), g = gh(cx);
   if (!grounded){
     vy -= (jumpHeld && vy > 0 ? 1600 : 2700) * dt;
@@ -168,7 +191,7 @@ function update(dt){
   if (py < -6 && (g !== null || py < -14)) return die('fall');
   for (const o of obs){
     if (o.type !== 'shark') continue;
-    for (const dx of [-18, 0, 24]) if (py < sharkH(o, cx + dx) - 4){ o.x = Math.max(o.x, cx + 82); py = Math.max(0, py); return die('bite'); }
+    for (const dx of [-18, 0, 24]) if (py < sharkH(o, cx + dx) - 4){ o.x = Math.max(o.x, cx + 120); py = Math.max(0, py); return die('bite'); }
   }
 }
 
@@ -198,28 +221,20 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 
 // ---- drawing ----
 const sx = x => (x - dist) * k, sy = h => base - h * k;
-const wob = x => 0.7 * Math.sin(x * 0.09) + 0.4 * Math.sin(x * 0.27 + 1);
+const wob = x => 0.35 * Math.sin(x * 0.037) + 0.25 * Math.sin(x * 0.113 + 2) + 0.15 * Math.sin(x * 0.29 + 1);
 const boilSeed = () => Math.floor(t * 8); // the line is redrawn 8 times a second
-const jit = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return (v - Math.floor(v) - 0.5) * 1.4; };
+const jit = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return (v - Math.floor(v) - 0.5) * 1.2; };
+const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
 
 function pose(){
-  let p, w = 0;
-  if (dead) { p = 3; }
-  else if (!grounded) { p = 1; }
-  else { const c = (dist / STRIDE) % 1 * 4; p = Math.floor(c); w = Math.floor((c - p) * 3) / 3; } // on twos
-  const A = POSES[p], B = POSES[(p + 1) % 4], s = boilSeed();
-  const ease = w * w * (3 - 2 * w);
-  const pts = A.map((a, i) => [a[0] + (B[i][0] - a[0]) * ease + jit(i, s), a[1] + (B[i][1] - a[1]) * ease + (a[1] ? jit(i + 40, s) : 0), ease < 0.5 ? a[2] : B[i][2]]);
-  const hA = HEADS[p], hB = HEADS[(p + 1) % 4];
-  const head = [hA[0] + (hB[0] - hA[0]) * ease, hA[1] + (hB[1] - hA[1]) * ease];
-  const dome = DOME[p] + (DOME[(p + 1) % 4] - DOME[p]) * ease;
-  return { pts, head, dome };
+  const d = dead ? DRAW('settle') : !grounded ? DRAW('knee') : DRAWINGS[SEQ[Math.floor(animT * 10) % SEQ.length]];
+  const sd = boilSeed();
+  const boil = (q, i) => [q[0] + jit(i, sd), q[1] + (q[1] < -1 ? jit(i + 50, sd) : 0), q[2]];
+  return { d, pts: d.u.map(boil), dome: d.domeU && d.domeU.map((q, i) => boil(q, i + 90)) };
 }
-function toScreen(P){
+function toScreen(){
   const X = FX() * k, Yb = sy(py);
-  const rot = 0;
-  const c = Math.cos(rot), sn = Math.sin(rot);
-  return p => [X + (p[0] * c - p[1] * sn) * k, Yb + (p[0] * sn + p[1] * c) * k, p[2]];
+  return p => [X + p[0] * k, Yb + p[1] * k, p[2]];
 }
 function trace(pts){
   for (let i = 1; i < pts.length - 1; i++){
@@ -230,26 +245,28 @@ function trace(pts){
   const e = pts[pts.length - 1]; ctx.lineTo(e[0], e[1]);
 }
 
-// A shark is a stretch of the line: a wall, open jaws, a sloping back.
+// A shark is a stretch of the line: a front wall, jaws that swing open, a sloping back.
+function sharkGeo(o){
+  const g = Math.min(1, o.age / 0.7), op = openOf(o), H = o.H * (0.25 + 0.75 * g), L = o.L * (0.45 + 0.55 * g), x = o.x;
+  return { op, H, L, x,
+    lo: lerp([x, 0.95 * H], [x - 0.25 * L, 0.65 * H], op),
+    co: lerp([x + 0.35 * L, 0.2 * H], [x + 0.45 * L, 1.1 * H], op),
+    up: lerp([x + 0.02 * L, H], [x - 0.05 * L, 2.2 * H], op),
+    bt: lerp([x + 0.12 * L, 0.92 * H], [x + 0.95 * L, 1.2 * H], op),
+    ctl: lerp([x + 0.62 * L, 0.78 * H], [x + L, 0.7 * H], op) };
+}
 function sharkPath(o, deco){
-  const op = openOf(o), x = o.x, h = o.h;
-  const lo = [x + 2 - 10 * op, h * (0.75 - 0.25 * op)];
-  const bk = [x + h * (0.3 + 0.05 * op), h * (0.6 - 0.2 * op)];
-  const upT = [x - 12 * op, h * (1 + 0.35 * op)];
-  const P = ([a, b]) => [sx(a), sy(b)];
-  ctx.lineTo(...P([x, 0])); ctx.lineTo(...P(lo)); ctx.lineTo(...P(bk)); ctx.lineTo(...P(upT));
-  ctx.lineTo(...P([x + o.w, 0]));
+  const G = sharkGeo(o), P = q => [sx(q[0]), sy(q[1])];
+  ctx.lineTo(...P([G.x, 0])); ctx.lineTo(...P(G.lo)); ctx.lineTo(...P(G.co)); ctx.lineTo(...P(G.up)); ctx.lineTo(...P(G.bt));
+  ctx.quadraticCurveTo(...P(G.ctl), ...P([G.x + G.L, 0]));
   deco.push(() => {
     ctx.beginPath();
-    const ticks = (a, b, n, sgn) => {
-      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = -dy / L * sgn, ny = dx / L * sgn;
-      for (let i = 1; i <= n; i++){ const u = i / (n + 1), px = a[0] + dx * u, pyy = a[1] + dy * u; ctx.moveTo(...P([px, pyy])); ctx.lineTo(...P([px + nx * 5, pyy + ny * 5])); }
+    const rungs = (a, b, n) => { // teeth: short ticks crossing the jaw edge, like ladder rungs
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len * 3.2, ny = dx / len * 3.2;
+      for (let i = 1; i <= n; i++){ const u = i / (n + 1), q = [a[0] + dx * u, a[1] + dy * u]; ctx.moveTo(...P([q[0] - nx, q[1] - ny])); ctx.lineTo(...P([q[0] + nx, q[1] + ny])); }
     };
-    ticks(upT, bk, 3, 1); ticks(lo, bk, 2, -1);
-    for (const f of [0.42, 0.55]){
-      const ex = upT[0] + (x + o.w - upT[0]) * f, ey = upT[1] * (1 - f) - 7;
-      ctx.moveTo(...P([ex, ey])); ctx.lineTo(...P([ex + 2.5, ey - 1.5]));
-    }
+    rungs(G.up, G.co, 4); rungs(G.lo, G.co, 3);
+    for (const f of [0.22, 0.36]){ const q = lerp(G.bt, [G.x + G.L, 0], f); ctx.moveTo(...P([q[0] - 4, q[1] - 5])); ctx.lineTo(...P([q[0] - 2, q[1] - 4])); }
     ctx.stroke();
   });
 }
@@ -257,11 +274,12 @@ function sharkPath(o, deco){
 function drawWorld(){
   const F = pose(), tf = toScreen(), pts = F.pts.map(tf);
   const cx = dist + FX(), lift = Math.max(0, py), deco = [];
-  const ins = [{a: cx - 48 - lift * 0.35, b: cx + 66 + lift * 0.35, fig: true}];
+  const first = F.pts[0][0], last = F.pts[F.pts.length - 1][0];
+  const ins = [{a: cx + first - lift * 0.35, b: cx + last + lift * 0.35, fig: true}];
   const loose = [];
   for (const o of obs){
     if (o.type !== 'shark') continue;
-    const s = {a: o.x - 14, b: o.x + o.w + 2, o};
+    const s = {a: o.x - 0.3 * o.L, b: o.x + o.L + 2, o};
     if (s.b > ins[0].a && s.a < ins[0].b) loose.push(o); else ins.push(s);
   }
   ins.sort((p, q) => p.a - q.a);
@@ -275,7 +293,7 @@ function drawWorld(){
         if (lift > 1){ // in the air the line stretches from the ground straight up to his feet
           const body = pts.slice(1, -1);
           ctx.quadraticCurveTo(sx(I.a) + 10 * k, sy(0), body[0][0], body[0][1]);
-          trace([body[0], ...body.slice(1)]);
+          trace(body);
           if (gR !== null) ctx.quadraticCurveTo(sx(I.b) - 10 * k, sy(0), sx(I.b), sy(wob(I.b)));
         } else {
           ctx.lineTo(pts[0][0], pts[0][1]); trace(pts);
@@ -291,22 +309,23 @@ function drawWorld(){
     ctx.lineTo(sx(x), sy(wob(x)));
   }
   ctx.stroke();
-  for (const o of loose){ ctx.beginPath(); ctx.moveTo(sx(o.x - 14), sy(0)); sharkPath(o, deco); ctx.stroke(); }
+  for (const o of loose){ ctx.beginPath(); ctx.moveTo(sx(o.x - 0.3 * o.L), sy(0)); sharkPath(o, deco); ctx.stroke(); }
   deco.forEach(f => f());
-  if (F.dome > 0.05){ // the folded leg under the sitting pose
-    const d = [[-30, 0], [-6, -20 * F.dome], [20, 0]].map(tf);
-    ctx.beginPath(); ctx.moveTo(d[0][0], d[0][1]); ctx.quadraticCurveTo(d[1][0], d[1][1] * 1 + (d[1][1] - d[0][1]), d[2][0], d[2][1]); ctx.stroke();
-  }
-  // floating head
-  const hy = F.head[1] + lag - (dead ? deadT * 80 : 0) + (grounded && !dead ? Math.sin(dist / STRIDE * Math.PI * 4) * 1.5 : 0);
-  const h = tf([F.head[0], hy]);
-  ctx.save(); ctx.translate(h[0], h[1]); ctx.scale(k, k); ctx.rotate(dead ? deadT * 5 : 0);
-  const s = boilSeed();
-  ctx.beginPath(); ctx.ellipse(jit(1, s) * 0.5, 0, 33 + jit(2, s) * 0.6, 23, -0.04, 0, Math.PI * 2);
-  ctx.moveTo(16, -20); ctx.quadraticCurveTo(19, -29, 25, -35);
-  ctx.moveTo(22, -8); ctx.lineTo(22.5, 1);
+  if (F.dome){ const d = F.dome.map(tf); ctx.beginPath(); ctx.moveTo(d[0][0], d[0][1]); trace(d); ctx.stroke(); }
+  // the floating head: oval, antenna, one stroke for an eye
+  const H = F.d.hu, sd = boilSeed();
+  const off = [0, lag - (dead ? deadT * 90 : 0)];
+  const hp = q => tf([q[0] + off[0], q[1] + off[1]]);
+  const c = hp(H.c);
+  ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(H.tilt + (dead ? deadT * 4 : 0));
+  ctx.beginPath(); ctx.ellipse(jit(1, sd) * 0.6 * k, 0, (H.rx + jit(2, sd) * 0.5) * k, (H.ry + jit(3, sd) * 0.4) * k, 0, 0, Math.PI * 2);
   ctx.stroke(); ctx.restore();
-  if (dead) drawBubble(h[0] + 100 * k, h[1] - 10 * k);
+  const a0 = hp(H.ant[0]), a1 = hp(H.ant[1]), a2 = hp(H.ant[2]), e0 = hp(H.eye[0]), e1 = hp(H.eye[1]);
+  if (!dead){
+    ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.quadraticCurveTo(a1[0], a1[1], a2[0], a2[1]);
+    ctx.moveTo(e0[0], e0[1]); ctx.lineTo(e1[0], e1[1]); ctx.stroke();
+  }
+  if (dead) drawBubble(c[0] + 110 * k, c[1] + 10 * k);
 }
 
 function drawBubble(x, y){
@@ -326,7 +345,7 @@ function frame(now){
   update(dt);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = LINE; ctx.lineWidth = 3 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = LINE; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   drawWorld();
   $('score').textContent = (state === 'menu' ? 0 : Math.floor(dist / 40)) + ' m';
   requestAnimationFrame(frame);
