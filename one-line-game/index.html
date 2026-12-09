@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>One Line</title>
-<meta name="claude:search" content="One Line is an endless walking game in which a little figure is drawn from the same white line as the ground it walks on. The ground line itself rises to trace the hero's outline. The player jumps over hills and gaps and ducks under lines that hang from above, while the bold background colour changes as the distance grows. A minimalist line-art runner in the spirit of classic single-line cartoons.">
+<meta name="claude:search" content="One Line is an endless walking game in which a little figure is drawn from the same white line as the ground it walks on. The ground line itself rises to trace the hero's outline. The hero's body is a hump in the line with a head floating above it. The player jumps over toothy jaws and gaps and ducks under flying fish skeletons, on a black background with scrolling coloured panel borders. A minimalist line-art runner in the spirit of late-90s line-drawn dance videos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: playful, wordless, a little grumpy - like a hand-drawn cartoon short.
-   IDEA: an animator's single white line that becomes ground, obstacles and the hero.
-   PICTURE: the game canvas fills the screen; the world is one continuous stroke.
-   COLOUR and TYPE: one flat saturated field per stretch (cobalt, tomato, saffron, teal, magenta), white line; Caveat for hand lettering, Inter for small text.
-   LAYOUT: full-bleed canvas, score top-left, start/again card centred, controls hint at the bottom. */
-:root{color-scheme:light dark;--bg:#2a62d9;--ink:#fff}
+/* VOICE: playful, wordless, a little grumpy - a late-90s dance-video doodle.
+   IDEA: one thin chalk-white line on black that swells up into the hero's body, jaws and all.
+   PICTURE: full-screen canvas; the line wobbles like hand drawing; magenta comic-panel borders scroll past.
+   COLOUR and TYPE: black, chalk white #f1ecdf, one accent per stretch (magenta, cyan, saffron, violet); Caveat + Inter.
+   LAYOUT: full-bleed canvas, score top-left, start/again card centred. */
+:root{color-scheme:light dark;--bg:#0b0a0d;--ink:#f1ecdf;--ac:#c2187a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -22,12 +22,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 .hud{position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;font-family:Caveat,cursive}
 .score{font-size:40px;line-height:1;font-weight:700}
 .best{font-size:22px;opacity:.85}
-.mute{pointer-events:auto;font:600 14px Inter,sans-serif;color:#fff;background:transparent;border:2px solid #fff;border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
+.mute{pointer-events:auto;font:600 14px Inter,sans-serif;color:var(--ink);background:#0b0a0d;border:2px solid var(--ink);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
 .mute:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .card{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
-.card h1{font:700 clamp(52px,12vw,84px)/1 Caveat,cursive;margin:0 0 8px}
+.card h1{color:var(--ink);font:700 clamp(52px,12vw,84px)/1 Caveat,cursive;margin:0 0 8px}
 .card p{margin:0 auto 18px;max-width:34ch;font-size:16px}
-.go{font:700 28px Caveat,cursive;color:var(--bg);background:#fff;border:0;border-radius:40px;min-height:52px;padding:0 34px;cursor:pointer;transition:transform .15s}
+.go{font:700 28px Caveat,cursive;color:#fff;background:var(--ac);border:0;border-radius:40px;min-height:52px;padding:0 34px;cursor:pointer;transition:transform .15s}
 .go:hover{transform:scale(1.05)}
 .keys{margin-top:18px;font-size:14px;opacity:.9}
 kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;padding:1px 6px}
@@ -43,7 +43,7 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 </div>
 <div class="card" id="card">
   <h1 id="title">One Line</h1>
-  <p id="msg">Walk the line as far as it goes. Jump the hills and gaps, duck under whatever hangs from above.</p>
+  <p id="msg">Walk the line as far as it goes. Jump the snapping jaws and the gaps, duck under the flying fish bones.</p>
   <button class="go" id="go" type="button">Start walking</button>
   <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> jump (hold for higher) · <kbd>↓</kbd> duck<br>Touch: tap to jump, swipe down and hold to duck</div>
 </div>
@@ -51,7 +51,7 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
-const COLS = ['#2a62d9','#e0533f','#e3a21a','#1d9a8a','#c4407e','#5b4fd6'];
+const COLS = ['#c2187a','#139bbf','#d99a12','#7b3fd1'];
 const STRETCH = 400; // metres per colour
 let W = 0, H = 0, k = 1, base = 0, dpr = 1;
 function resize(){
@@ -86,23 +86,23 @@ $('mute').onclick = () => { soundOn = !soundOn; $('mute').textContent = soundOn 
 // ---- world (units u; screen px = u * k) ----
 let state = 'menu', dist = 0, speed = 260, obs = [], nextAt = 0, t = 0;
 let py = 0, vy = 0, grounded = true, ducking = false, jumpHeld = false;
-let dead = null, deadT = 0, scribble = [];
+let dead = null, deadT = 0, scribble = [], lag = 0;
 const FX = () => W / k * 0.28; // figure screen x in units
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 function reset(){
   dist = 0; speed = 260; obs = []; nextAt = W / k + 200; t = 0;
-  py = 0; vy = 0; grounded = true; ducking = false; dead = null; deadT = 0;
+  py = 0; vy = 0; grounded = true; ducking = false; dead = null; deadT = 0; lag = 0;
 }
 function spawn(){
   while (nextAt < dist + W / k + 300){
     const lvl = Math.min(1, dist / 40 / 1500);
     const r = Math.random(), x = nextAt;
     let o;
-    if (dist < 300 && obs.length < 1) o = {type:'hill', x, w:70, h:34};
-    else if (r < 0.38) o = {type:'hill', x, w:rnd(55,80), h:rnd(34,46 + 10*lvl)};
+    if (dist < 300 && obs.length < 1) o = {type:'hill', x, w:80, h:42};
+    else if (r < 0.38) o = {type:'hill', x, w:rnd(70,95), h:rnd(42,54 + 10*lvl)};
     else if (r < 0.68) o = {type:'gap', x, w:rnd(50, 80 + 30*lvl)};
-    else if (r < 0.88) o = {type:'bar', x, w:8, low:rnd(64,72)};
+    else if (r < 0.88) o = {type:'fish', x, w:8, low:rnd(82,90)};
     else o = {type:'ripple', x, w:rnd(120,200)};
     obs.push(o);
     nextAt = x + o.w + speed * rnd(0.95, 1.7 - 0.4*lvl) + 70;
@@ -115,7 +115,7 @@ function gh(x){
     if (x < o.x || x > o.x + o.w) continue;
     const u = (x - o.x) / o.w;
     if (o.type === 'gap') return null;
-    if (o.type === 'hill') return o.h * (1 - Math.cos(u * Math.PI * 2)) / 2;
+    if (o.type === 'hill') return u < 0.35 ? o.h * u / 0.35 : o.h * Math.cos((u - 0.35) / 0.65 * Math.PI / 2);
     if (o.type === 'ripple') return 5 * Math.sin(u * Math.PI * 6) ** 2;
   }
   return 0;
@@ -145,6 +145,7 @@ function update(dt){
   }
   speed = Math.min(560, 260 + dist / 40 * 0.16);
   dist += speed * dt; spawn();
+  lag += (Math.max(-12, Math.min(12, vy * 0.016)) - lag) * Math.min(1, dt * 12);
   const cx = dist + FX();
   const g = gh(cx);
   if (!grounded){
@@ -160,9 +161,11 @@ function update(dt){
   }
   const ahead = gh(cx + 10);
   if (ahead !== null && py < ahead - 9) return die('trip');
-  const hf = ducking && grounded ? 0.42 : 1;
+  const top = py + (ducking && grounded ? 76 : 102);
   for (const o of obs){
-    if (o.type === 'bar' && Math.abs(cx - (o.x + 4)) < 16 && py + 34 + 66 * hf > o.low) return die('bonk');
+    if (o.type !== 'fish') continue;
+    o.x -= 50 * dt; // fish swim toward you
+    if (cx > o.x - 40 && cx < o.x + 75 && top > o.low) return die('bonk');
   }
 }
 
@@ -213,28 +216,29 @@ function bg(){
 }
 const sx = x => (x - dist) * k, sy = h => base - h * k;
 
-// The hero is not drawn on the line: the ground line itself rises up,
-// traces his outline and drops back down to carry on as ground.
+// The hero is not drawn on the line: the ground line itself swells up into
+// his body and boot, then drops back down to carry on as ground. Only his
+// round head floats free above the hump.
 function figure(){
-  const hf = ducking && grounded && !dead ? 0.42 : 1;
-  const ph = dist * 0.06;
-  const a = grounded && !dead ? Math.sin(ph) * 15 : 9;
-  const f1 = [-a, grounded ? -Math.max(0, -Math.cos(ph)) * 5 : -4];
-  const f2 = [a, grounded ? -Math.max(0, Math.cos(ph)) * 5 : -10];
-  const [L, R] = f1[0] < f2[0] ? [f1, f2] : [f2, f1];
-  const Y = y => y < -34 ? -34 + (y + 34) * hf : y;
+  const hf = ducking && grounded && !dead ? 0.5 : 1;
+  const ph = dist * 0.07;
+  const a = grounded && !dead ? Math.sin(ph) * 7 : 5;
+  const sw = grounded && !dead ? Math.cos(ph) * 2 : 0;
+  const Y = y => y < -12 ? -12 + (y + 12) * hf : y;
   const outer = [
-    [L[0] - 7, L[1], 1], [L[0] - 4, L[1] - 12], [-11, -30], [-16, -42], [-16, -58], [-12, -70], [-7, -76],
-    [-10, -88], [-3, -100], [10, -102], [19, -95], [32, -99], [42, -89], [36, -79], [22, -79],
-    [17, -74], [12, -71], [15, -62], [19, -50], [15, -38], [R[0] + 6, R[1] - 13], [R[0] + 14, R[1], 1]
+    [-60 - a, 0, 1], [-57 - a, -10], [-47 - a, -11], [-43 - a, -3, 1], [-38, -4], [-31, -14], [-26, -32], [-20 + sw, -50],
+    [-12 + sw, -60], [0 + sw, -63], [9 + sw, -58], [13 + sw, -46], [13, -30], [14, -18], [20, -13],
+    [36 + a, -13], [47 + a, -9], [47 + a, -2], [40 + a, 0, 1]
   ];
-  const inner = [[L[0] + 5, L[1]], [1, -24, 1], [R[0] - 1, R[1]]];
   let rot = 0;
-  if (dead === 'trip') rot = Math.min(1.35, deadT * 5);
-  if (dead === 'bonk') rot = -Math.min(1.2, deadT * 4);
+  if (dead === 'trip') rot = Math.min(0.45, deadT * 3);
+  if (dead === 'bonk') rot = -Math.min(0.35, deadT * 3);
   const X = FX() * k, Yb = sy(py), c = Math.cos(rot), sn = Math.sin(rot);
   const tf = p => { const x = p[0], y = Y(p[1]); return [X + (x * c - y * sn) * k, Yb + (x * sn + y * c) * k, p[2]]; };
-  return { outer: outer.map(tf), inner: inner.map(tf), head: tf([5, -100]) };
+  const bob = grounded && !dead ? Math.abs(Math.sin(ph)) * 3 : 0;
+  const hy = Y(-62) - 26 - bob + lag - (dead ? deadT * 70 : 0);
+  const h = tf([-2 + sw, hy]);
+  return { outer: outer.map(tf), head: { x: h[0], y: h[1], r: rot + (dead ? deadT * 6 : -0.12) } };
 }
 function trace(pts){
   for (let i = 1; i < pts.length - 1; i++){
@@ -246,7 +250,8 @@ function trace(pts){
 }
 
 function drawWorld(){
-  const F = figure(), cx = dist + FX(), lift = Math.max(0, py - gh(cx) || 0), aL = cx - 40 - lift * 0.7, aR = cx + 48 + lift * 0.7;
+  const F = figure(), cx = dist + FX(), lift = Math.max(0, py - gh(cx) || 0), aL = cx - 72 - lift * 0.7, aR = cx + 60 + lift * 0.7;
+  const wob = x => 0.8 * Math.sin(x * 0.11) + 0.5 * Math.sin(x * 0.31 + 1);
   const heel = F.outer[0], toe = F.outer[F.outer.length - 1];
   let done = false, pen = false;
   ctx.beginPath();
@@ -269,19 +274,43 @@ function drawWorld(){
       continue;
     }
     if (!pen){ ctx.moveTo(sx(x), sy(gh(x - 3) === null ? -6 : g)); pen = true; }
-    ctx.lineTo(sx(x), sy(g));
+    ctx.lineTo(sx(x), sy(g + wob(x)));
   }
-  ctx.moveTo(F.inner[0][0], F.inner[0][1]); trace(F.inner);
   ctx.stroke();
+  drawHead(F.head);
   for (const o of obs){
-    if (o.type !== 'bar') continue;
-    const X = sx(o.x + 4), Y = sy(o.low), sw = Math.sin(t * 3 + o.x) * 3 * k;
-    ctx.beginPath(); ctx.moveTo(X, 0); ctx.quadraticCurveTo(X + sw, Y * 0.6, X, Y);
-    ctx.moveTo(X - 9*k, Y); ctx.lineTo(X + 9*k, Y); ctx.stroke();
+    if (o.type === 'hill'){ // the line's toothy jaw: teeth inside the steep edge, one eye
+      ctx.beginPath();
+      for (let i = 1; i <= 5; i++){ // teeth: little triangles hanging off the steep edge
+        const u = 0.055 * i, xe = o.x + u * o.w, ye = o.h * u / 0.35;
+        ctx.moveTo(sx(xe - 1), sy(ye + 1.5)); ctx.lineTo(sx(xe + 8), sy(Math.max(3, ye - 4))); ctx.lineTo(sx(xe + 2.5), sy(ye + 7));
+      }
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(sx(o.x + 0.42 * o.w), sy(o.h * 0.72), 2.2 * k, 0, 7); ctx.stroke();
+    }
+    if (o.type === 'fish') drawFish(sx(o.x), sy(o.low + 15) + Math.sin(t * 4 + o.x) * 3 * k);
   }
-  if (dead) drawBubble(F.head[0] + 50 * k, F.head[1] - 40 * k);
+  if (dead) drawBubble(F.head.x + 80 * k, F.head.y - 30 * k);
 }
 
+function drawHead(h){
+  ctx.save(); ctx.translate(h.x, h.y); ctx.scale(k, k); ctx.rotate(h.r);
+  ctx.beginPath(); ctx.ellipse(0, 0, 21, 15, 0, 0, Math.PI * 2);
+  ctx.moveTo(11, -12); ctx.quadraticCurveTo(17, -19, 15, -27); ctx.lineTo(21, -24);
+  ctx.moveTo(13, -3); ctx.arc(11, -3, 2, 0, 7);
+  ctx.stroke(); ctx.restore();
+}
+function drawFish(x, y){ // skeleton facing left, toward the hero
+  ctx.save(); ctx.translate(x, y); ctx.scale(k * 1.5, k * 1.5); ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(4, -10); ctx.quadraticCurveTo(-12, -12, -20, 0); ctx.quadraticCurveTo(-12, 10, 4, 9); ctx.lineTo(4, -10);
+  ctx.moveTo(-18, 0); for (let i = 0; i < 5; i++) ctx.lineTo(-15 + i * 3, i % 2 ? 0 : 4);
+  ctx.moveTo(-7.5, -4); ctx.arc(-9, -4, 1.5, 0, 7);
+  ctx.moveTo(4, 0); ctx.lineTo(38, 0);
+  for (let i = 0; i < 7; i++){ const rx = 9 + i * 4, rh = 8 - i * 0.7; ctx.moveTo(rx, -rh); ctx.lineTo(rx, rh); }
+  ctx.moveTo(38, 0); ctx.lineTo(47, -8); ctx.lineTo(44, 0); ctx.lineTo(47, 8); ctx.lineTo(38, 0);
+  ctx.stroke(); ctx.restore();
+}
 function drawBubble(x, y){
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
   const s = Math.min(1, deadT * 6);
@@ -298,10 +327,15 @@ function frame(now){
   const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now;
   update(dt);
   const col = bg();
-  document.documentElement.style.setProperty('--bg', col);
+  document.documentElement.style.setProperty('--ac', col);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = col; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.fillStyle = '#0b0a0d'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = col; ctx.lineWidth = 6 * k; ctx.lineCap = 'butt';
+  ctx.beginPath();
+  for (let px = Math.ceil(dist / 620) * 620; px < dist + W / k + 10; px += 620){ ctx.moveTo(sx(px), 0); ctx.lineTo(sx(px), H); }
+  ctx.moveTo(0, base + 70 * k); ctx.lineTo(W, base + 70 * k);
+  ctx.stroke();
+  ctx.strokeStyle = '#f1ecdf'; ctx.lineWidth = 3.2 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   drawWorld();
   $('score').textContent = (state === 'menu' ? 0 : Math.floor(dist / 40)) + ' m';
   requestAnimationFrame(frame);
