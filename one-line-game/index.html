@@ -82,54 +82,16 @@ function tone(f1, f2, dur, type = 'triangle', vol = 0.12){
 function mumble(){ for (let i = 0; i < 5; i++) setTimeout(() => tone(180 + Math.random() * 160, 120 + Math.random() * 90, 0.09, 'sawtooth', 0.05), i * 85); }
 $('mute').onclick = () => { soundOn = !soundOn; $('mute').textContent = soundOn ? 'Sound on' : 'Sound off'; };
 
-// ---- the walker: six drawings traced from the reference, frame by frame ----
-// Coordinates are in reference pixels (ground at y 575, torso 315 px tall) and
-// converted to world units. Each drawing is one stretch of the ground line: it
-// leaves the ground in front, runs back along the foot, up the back, over the
-// open neck, down the front and returns to the ground. [x, y, sharp]
-const S = 0.254, GY = 575;
-const DRAWINGS = [
-  { name:'stand', hold:2, neck:218,
-    pts:[[270,575,1],[292,570],[300,547,1],[262,525],[205,512],[178,506,1],[172,522],[150,530],[118,528],[107,505],[118,470],[150,390],[190,262,1],[246,265,1],[256,330],[275,420],[320,512,1],[365,515],[392,525],[402,552],[412,575,1]],
-    head:{c:[222,138], rx:125, ry:85, tilt:-0.04, ant:[[285,58],[300,30],[325,8]], eye:[[315,140],[317,165]]} },
-  { name:'lean', hold:1, neck:225,
-    pts:[[230,575,1],[234,560],[248,537,1],[200,530],[130,515],[100,488],[93,430],[120,350],[165,290],[200,252,1],[250,257,1],[238,300],[235,400,1],[265,405],[298,420],[295,450],[262,468],[255,480],[268,515],[320,520],[340,535],[338,560],[322,577,1]],
-    head:{c:[295,157], rx:135, ry:88, tilt:0.08, ant:[[370,85],[378,55],[378,28]], eye:[[386,170],[387,192]]} },
-  { name:'knee', hold:3, neck:287,
-    pts:[[180,575,1],[160,552,1],[184,530,1],[190,510,1],[155,440],[160,370],[200,300],[258,257,1],[315,265,1],[285,320],[280,370],[300,395],[358,425,1],[368,404],[402,390],[442,395],[460,422],[452,452],[420,470],[385,473],[364,462,1],[330,452],[285,466],[238,500,1],[284,520],[298,548],[270,578,1]], jump:[4, 23],
-    head:{c:[403,184], rx:141, ry:74, tilt:0.09, ant:[[485,112],[488,80],[478,52]], eye:[[498,190],[498,212]]} },
-  { name:'reach', hold:4, neck:332,
-    pts:[[130,575,1],[128,515],[140,500],[170,503],[180,470],[196,420],[215,355],[258,298],[300,275,1],[365,285,1],[318,330],[300,395],[328,445],[400,455],[476,455,1],[474,412],[488,386],[515,379],[541,394],[549,430],[540,465],[515,481],[492,478,1],[350,502],[215,527,1],[210,548],[232,575,1]],
-    head:{c:[460,177], rx:130, ry:83, tilt:0.09, ant:[[530,95],[540,68],[538,40]], eye:[[532,165],[533,190]]} },
-  { name:'sit', hold:4, neck:352,
-    pts:[[140,575,1],[138,515],[152,478],[190,462],[226,478],[240,498,1],[262,478],[292,435],[312,375],[320,320],[325,285,1],[380,290,1],[405,360],[425,440],[432,505],[436,520,1],[455,490],[492,480],[522,498],[525,530],[500,556],[470,575,1]],
-    dome:[[190,575,1],[245,532],[310,500],[372,492],[408,508],[420,540],[408,570],[300,575],[190,575,1]],
-    head:{c:[397,100], rx:122, ry:85, tilt:0.1, ant:[[455,25],[470,10],[485,0]], eye:[[458,95],[455,118]]} },
-  { name:'settle', hold:2, neck:315,
-    pts:[[330,575,1],[337,548],[345,522],[310,495],[262,496],[220,530],[175,555],[150,540],[158,512],[200,480],[232,468],[260,420],[285,350],[290,275,1],[345,275,1],[370,330],[385,420],[382,512,1],[430,515],[445,530],[455,575,1]],
-    head:{c:[319,98], rx:129, ry:92, tilt:0.06, ant:[[405,40],[425,18],[445,0]], eye:[[390,107],[390,127]]} }
-];
-for (const d of DRAWINGS){ // to world units, origin on the ground under the neck
-  const U = q => [(q[0] - d.neck) * S, (q[1] - GY) * S, q[2]];
-  d.u = d.pts.map(U); if (d.dome) d.domeU = d.dome.map(U);
-  const h = d.head; d.hu = { c:U(h.c), rx:h.rx * S, ry:h.ry * S, tilt:h.tilt, ant:h.ant.map(U), eye:h.eye.map(U) };
-}
-const SEQ = DRAWINGS.flatMap((d, i) => Array(d.hold).fill(i)); // 16 frames a stride, as in the video
-// For smooth motion each drawing is resampled to the same number of points,
-// split at the two neck corners so matching parts morph into each other.
-const NA = 70, NB = 10, NC = 70;
-function dense(pts){ // the curve trace() draws, as a fine polyline; returns points and where the original points fall
-  const out = [[pts[0][0], pts[0][1]]], at = [0];
-  let cur = pts[0];
-  const seg = (q, c) => { for (let k2 = 1; k2 <= 12; k2++){ const u = k2 / 12; out.push(c ? [(1-u)*(1-u)*cur[0] + 2*(1-u)*u*c[0] + u*u*q[0], (1-u)*(1-u)*cur[1] + 2*(1-u)*u*c[1] + u*u*q[1]] : [cur[0] + (q[0]-cur[0])*u, cur[1] + (q[1]-cur[1])*u]); } cur = q; };
-  for (let i = 1; i < pts.length - 1; i++){
-    const p = pts[i], q = pts[i + 1];
-    if (p[2]) seg(p, null); else seg(q[2] ? q : [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], p);
-    at[i] = out.length - 1;
-  }
-  seg(pts[pts.length - 1], null); at[pts.length - 1] = out.length - 1;
-  return { out, at };
-}
+// ---- the walker: drawings live in poses/*.svg (see poses/README.md) ----
+// Each SVG holds one drawing in reference pixels: ground at y 575, torso 315 px tall.
+// The browser samples the paths; every drawing is resampled to the same number of
+// points, split at the two neck markers, so matching parts morph into each other.
+const S = 80 / 315, NA = 70, NB = 10, NC = 70;
+let DRAWINGS = [], SEQ = [], FLATDOME = null;
+const DRAW = name => DRAWINGS.find(d => d.name === name);
+let frozen = false; // test hook: #frames lets a checker step the walk cycle one drawing at a time
+if (location.hash === '#frames') window.oneLineFrame = i => { frozen = true; animT = i / 10 + 0.05; };
+
 function resample(line, n){ // n points evenly spaced along a polyline
   const L = [0]; for (let i = 1; i < line.length; i++) L.push(L[i-1] + Math.hypot(line[i][0]-line[i-1][0], line[i][1]-line[i-1][1]));
   const res = []; let j = 0;
@@ -141,20 +103,48 @@ function resample(line, n){ // n points evenly spaced along a polyline
   }
   return res;
 }
-for (const d of DRAWINGS){
-  const nk = d.u.findIndex((q, i) => q[2] && d.u[i+1] && d.u[i+1][2] && q[1] < -40); // neck: two sharp corners up top
-  const D = dense(d.u), a = D.at[nk], b = D.at[nk + 1];
-  const A = resample(D.out.slice(0, a + 1), NA), B = resample(D.out.slice(a, b + 1), NB), C = resample(D.out.slice(b), NC);
-  d.r = [...A, ...B.slice(1), ...C.slice(1)];
-  d.r[NA - 1][2] = 1; d.r[NA + NB - 2][2] = 1; // keep the neck corners crisp
-  d.r[0][2] = 1; d.r[d.r.length - 1][2] = 1;
-  d.dr = d.domeU ? resample(dense(d.domeU).out, 40) : null;
+function samplePath(el){ // any SVG path or shape -> fine polyline in its own (transformed) coordinates
+  const len = el.getTotalLength(), n = Math.max(24, Math.ceil(len / 2)), m = el.transform.baseVal.consolidate();
+  const out = [];
+  for (let i = 0; i <= n; i++){
+    let q = el.getPointAtLength(len * i / n);
+    if (m) q = q.matrixTransform(m.matrix);
+    out.push([q.x, q.y]);
+  }
+  return out;
 }
-const FLATDOME = resample(dense(DRAWINGS.find(d => d.name === 'sit').domeU).out, 40).map(q => [q[0], 0]);
-
-const DRAW = name => DRAWINGS.find(d => d.name === name);
-let frozen = false; // test hook: #frames lets a checker step the walk cycle one drawing at a time
-if (location.hash === '#frames') window.oneLineFrame = i => { frozen = true; animT = i / 10 + 0.05; };
+async function loadDrawings(){
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden';
+  document.body.appendChild(host);
+  const man = await (await fetch('poses/poses.json')).json();
+  const out = [];
+  for (const p of man.poses){
+    host.innerHTML = await (await fetch('poses/' + p.file)).text();
+    const svg = host.querySelector('svg'), $s = id => svg.querySelector('#' + id);
+    const nb = $s('neck-back'), nf = $s('neck-front');
+    const neck = [+nb.getAttribute('cx'), +nb.getAttribute('cy')], neck2 = [+nf.getAttribute('cx'), +nf.getAttribute('cy')];
+    const gy = +($s('ground')?.getAttribute('y1') || 575), ox = (neck[0] + neck2[0]) / 2;
+    const U = q => [(q[0] - ox) * S, (q[1] - gy) * S];
+    const line = samplePath($s('line'));
+    const near = t => line.reduce((bi, q, i) => Math.hypot(q[0]-t[0], q[1]-t[1]) < Math.hypot(line[bi][0]-t[0], line[bi][1]-t[1]) ? i : bi, 0);
+    let a = near(neck), b = near(neck2); if (a > b) [a, b] = [b, a];
+    const r = [...resample(line.slice(0, a + 1), NA), ...resample(line.slice(a, b + 1), NB).slice(1), ...resample(line.slice(b), NC).slice(1)].map(U);
+    r[0][2] = r[NA - 1][2] = r[NA + NB - 2][2] = r[r.length - 1][2] = 1; // ends and neck corners stay crisp
+    const dome = $s('dome'), head = $s('head');
+    const rot = head.transform.baseVal.consolidate();
+    const tilt = rot ? Math.atan2(rot.matrix.b, rot.matrix.a) : 0;
+    const hc = U([+head.getAttribute('cx'), +head.getAttribute('cy')]);
+    out.push({ name: p.name, hold: p.hold, r, dr: dome ? resample(samplePath(dome), 40).map(U) : null,
+      hu: { c: hc, rx: +head.getAttribute('rx') * S, ry: +head.getAttribute('ry') * S, tilt,
+            ant: resample(samplePath($s('antenna')), 8).map(U), eye: resample(samplePath($s('eye')), 2).map(U) } });
+  }
+  host.remove();
+  DRAWINGS = out;
+  SEQ = DRAWINGS.flatMap((d, i) => Array(d.hold).fill(i));
+  const withDome = DRAWINGS.find(d => d.dr);
+  FLATDOME = withDome ? withDome.dr.map(q => [q[0], 0]) : Array(40).fill([0, 0]);
+}
 
 // ---- world ----
 let state = 'menu', dist = 0, speed = 260, obs = [], nextAt = 0, t = 0;
@@ -242,8 +232,11 @@ function gameOver(){
   $('keys').classList.add('hidden');
   $('card').classList.remove('hidden'); showBest(); $('go').focus();
 }
-function start(){ reset(); state = 'play'; $('card').classList.add('hidden'); tone(220, 440, 0.12); }
+function start(){ if (!DRAWINGS.length) return; reset(); state = 'play'; $('card').classList.add('hidden'); tone(220, 440, 0.12); }
 $('go').onclick = start;
+$('go').disabled = true; $('go').textContent = 'Loading…';
+loadDrawings().then(() => { $('go').disabled = false; $('go').textContent = 'Start walking'; })
+  .catch(() => { $('msg').textContent = 'The drawings in poses/ could not be loaded. Open this page from a web server, not as a file.'; });
 
 // ---- input: one button ----
 addEventListener('keydown', e => {
@@ -386,10 +379,10 @@ function drawWorld(){
   ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(H.tilt + (dead ? deadT * 4 : 0));
   ctx.beginPath(); ctx.ellipse(noise(1, tt) * 0.6 * k, 0, (H.rx + noise(2, tt) * 0.5) * k, (H.ry + noise(3, tt) * 0.4) * k, 0, 0, Math.PI * 2);
   ctx.stroke(); ctx.restore();
-  const a0 = hp(H.ant[0]), a1 = hp(H.ant[1]), a2 = hp(H.ant[2]), e0 = hp(H.eye[0]), e1 = hp(H.eye[1]);
   if (!dead){
-    ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.quadraticCurveTo(a1[0], a1[1], a2[0], a2[1]);
-    ctx.moveTo(e0[0], e0[1]); ctx.lineTo(e1[0], e1[1]); ctx.stroke();
+    ctx.beginPath();
+    for (const part of [H.ant, H.eye]) part.map(hp).forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+    ctx.stroke();
   }
   if (dead) drawBubble(c[0] + 110 * k, c[1] + 10 * k);
 }
@@ -412,7 +405,7 @@ function frame(now){
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = LINE; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  drawWorld();
+  if (DRAWINGS.length) drawWorld();
   $('score').textContent = (state === 'menu' ? 0 : Math.floor(dist / 40)) + ' m';
   requestAnimationFrame(frame);
 }

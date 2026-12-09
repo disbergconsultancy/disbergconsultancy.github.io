@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640">
+  <!-- One Line pose "knee". Edit freely; keep the ids.
+       line        the body: ONE path that leaves the ground, traces the figure, returns to the ground
+       neck-back,
+       neck-front  two small circles on the line at the open neck corners (used to match poses when morphing)
+       head        an ellipse (rotate() transform allowed); antenna and eye are paths
+       dome        optional extra stroke (the folded leg in the sitting pose)
+       ground      guide only: the ground is at y=575 and 315 px = the torso height in game units -->
+  <rect width="640" height="640" fill="#000"/>
+  <line id="ground" x1="0" y1="575" x2="640" y2="575" stroke="#444" stroke-width="2" stroke-dasharray="6 6"/>
+  <g fill="none" stroke="#c8c8c8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path id="line" d="M180 575 L160 552 L184 530 L190 510 Q155 440 157.5 405 Q160 370 180 335 Q200 300 258 257 L258 257 L315 265 Q285 320 282.5 345 Q280 370 290 382.5 Q300 395 358 425 L358 425 Q368 404 385 397 Q402 390 422 392.5 Q442 395 451 408.5 Q460 422 456 437 Q452 452 436 461 Q420 470 402.5 471.5 Q385 473 364 462 L364 462 Q330 452 307.5 459 Q285 466 238 500 L238 500 Q284 520 291 534 Q298 548 270 578 L270 578"/>
+    <ellipse id="head" cx="403" cy="184" rx="141" ry="74" transform="rotate(5.2 403 184)"/>
+    <path id="antenna" d="M485 112 Q488 80 478 52"/>
+    <path id="eye" d="M498 190 L498 212"/>
+  </g>
+  <circle id="neck-back" cx="258" cy="257" r="6" fill="#e0457b"/>
+  <circle id="neck-front" cx="315" cy="265" r="6" fill="#e0457b"/>
+</svg>

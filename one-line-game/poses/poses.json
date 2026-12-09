@@ -1,0 +1,35 @@
+{
+  "fps": 10,
+  "poses": [
+    {
+      "name": "stand",
+      "file": "stand.svg",
+      "hold": 2
+    },
+    {
+      "name": "lean",
+      "file": "lean.svg",
+      "hold": 1
+    },
+    {
+      "name": "knee",
+      "file": "knee.svg",
+      "hold": 3
+    },
+    {
+      "name": "reach",
+      "file": "reach.svg",
+      "hold": 4
+    },
+    {
+      "name": "sit",
+      "file": "sit.svg",
+      "hold": 4
+    },
+    {
+      "name": "settle",
+      "file": "settle.svg",
+      "hold": 2
+    }
+  ]
+}
