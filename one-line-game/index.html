@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>One Line</title>
-<meta name="claude:search" content="One Line is an endless walking game in which a little figure is drawn from the same white line as the ground it walks on. The player jumps over hills and gaps and ducks under lines that hang from above, while the bold background colour changes as the distance grows. A minimalist line-art runner in the spirit of classic single-line cartoons.">
+<meta name="claude:search" content="One Line is an endless walking game in which a little figure is drawn from the same white line as the ground it walks on. The ground line itself rises to trace the hero's outline. The player jumps over hills and gaps and ducks under lines that hang from above, while the bold background colour changes as the distance grows. A minimalist line-art runner in the spirit of classic single-line cartoons.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -160,9 +160,9 @@ function update(dt){
   }
   const ahead = gh(cx + 10);
   if (ahead !== null && py < ahead - 9) return die('trip');
-  const hf = ducking && grounded ? 0.58 : 1;
+  const hf = ducking && grounded ? 0.42 : 1;
   for (const o of obs){
-    if (o.type === 'bar' && Math.abs(cx - (o.x + 4)) < 16 && py + 100 * hf > o.low) return die('bonk');
+    if (o.type === 'bar' && Math.abs(cx - (o.x + 4)) < 16 && py + 34 + 66 * hf > o.low) return die('bonk');
   }
 }
 
@@ -213,10 +213,56 @@ function bg(){
 }
 const sx = x => (x - dist) * k, sy = h => base - h * k;
 
-function drawGround(){
+// The hero is not drawn on the line: the ground line itself rises up,
+// traces his outline and drops back down to carry on as ground.
+function figure(){
+  const hf = ducking && grounded && !dead ? 0.42 : 1;
+  const ph = dist * 0.06;
+  const a = grounded && !dead ? Math.sin(ph) * 15 : 9;
+  const f1 = [-a, grounded ? -Math.max(0, -Math.cos(ph)) * 5 : -4];
+  const f2 = [a, grounded ? -Math.max(0, Math.cos(ph)) * 5 : -10];
+  const [L, R] = f1[0] < f2[0] ? [f1, f2] : [f2, f1];
+  const Y = y => y < -34 ? -34 + (y + 34) * hf : y;
+  const outer = [
+    [L[0] - 7, L[1], 1], [L[0] - 4, L[1] - 12], [-11, -30], [-16, -42], [-16, -58], [-12, -70], [-7, -76],
+    [-10, -88], [-3, -100], [10, -102], [19, -95], [32, -99], [42, -89], [36, -79], [22, -79],
+    [17, -74], [12, -71], [15, -62], [19, -50], [15, -38], [R[0] + 6, R[1] - 13], [R[0] + 14, R[1], 1]
+  ];
+  const inner = [[L[0] + 5, L[1]], [1, -24, 1], [R[0] - 1, R[1]]];
+  let rot = 0;
+  if (dead === 'trip') rot = Math.min(1.35, deadT * 5);
+  if (dead === 'bonk') rot = -Math.min(1.2, deadT * 4);
+  const X = FX() * k, Yb = sy(py), c = Math.cos(rot), sn = Math.sin(rot);
+  const tf = p => { const x = p[0], y = Y(p[1]); return [X + (x * c - y * sn) * k, Yb + (x * sn + y * c) * k, p[2]]; };
+  return { outer: outer.map(tf), inner: inner.map(tf), head: tf([5, -100]) };
+}
+function trace(pts){
+  for (let i = 1; i < pts.length - 1; i++){
+    const p = pts[i], q = pts[i + 1];
+    if (p[2]) ctx.lineTo(p[0], p[1]);
+    else ctx.quadraticCurveTo(p[0], p[1], q[2] ? q[0] : (p[0] + q[0]) / 2, q[2] ? q[1] : (p[1] + q[1]) / 2);
+  }
+  const e = pts[pts.length - 1]; ctx.lineTo(e[0], e[1]);
+}
+
+function drawWorld(){
+  const F = figure(), cx = dist + FX(), lift = Math.max(0, py - gh(cx) || 0), aL = cx - 40 - lift * 0.7, aR = cx + 48 + lift * 0.7;
+  const heel = F.outer[0], toe = F.outer[F.outer.length - 1];
+  let done = false, pen = false;
   ctx.beginPath();
-  let pen = false;
   for (let x = dist - 10; x <= dist + W / k + 10; x += 3){
+    if (!done && x >= aL){
+      done = true;
+      const gL = gh(aL), gR = gh(aR);
+      if (pen && gL !== null){
+        ctx.lineTo(sx(aL), sy(gL));
+        ctx.quadraticCurveTo(sx(aL) + (16 + lift * 0.4) * k, sy(gL), heel[0], heel[1]);
+      } else ctx.moveTo(heel[0], heel[1]);
+      trace(F.outer);
+      if (gR !== null){ ctx.quadraticCurveTo(sx(aR) - (16 + lift * 0.4) * k, sy(gR), sx(aR), sy(gR)); pen = true; }
+      else pen = false;
+      x = aR; continue;
+    }
     const g = gh(x);
     if (g === null){
       if (pen){ ctx.lineTo(sx(x), sy(-6)); pen = false; }
@@ -225,6 +271,7 @@ function drawGround(){
     if (!pen){ ctx.moveTo(sx(x), sy(gh(x - 3) === null ? -6 : g)); pen = true; }
     ctx.lineTo(sx(x), sy(g));
   }
+  ctx.moveTo(F.inner[0][0], F.inner[0][1]); trace(F.inner);
   ctx.stroke();
   for (const o of obs){
     if (o.type !== 'bar') continue;
@@ -232,34 +279,7 @@ function drawGround(){
     ctx.beginPath(); ctx.moveTo(X, 0); ctx.quadraticCurveTo(X + sw, Y * 0.6, X, Y);
     ctx.moveTo(X - 9*k, Y); ctx.lineTo(X + 9*k, Y); ctx.stroke();
   }
-}
-
-function drawFigure(){
-  const hf = ducking && grounded && !dead ? 0.58 : 1;
-  const X = FX() * k, Y = sy(py);
-  ctx.save(); ctx.translate(X, Y); ctx.scale(k, k);
-  if (dead === 'trip') ctx.rotate(Math.min(1.35, deadT * 5));
-  if (dead === 'bonk') ctx.rotate(-Math.min(1.2, deadT * 4));
-  const ph = dist * 0.06;
-  const a = grounded && !dead ? Math.sin(ph) * 13 : 9;
-  const lift = grounded ? 0 : -12;
-  const bf = [-a, grounded ? Math.max(0, -Math.cos(ph)) * -5 : lift], ff = [a, grounded ? Math.max(0, Math.cos(ph)) * -5 : lift + 4];
-  const hip = [0, -38 * hf], sh = [3, -62 * hf], hc = [6, -78 * hf];
-  const r = 13;
-  ctx.beginPath();
-  ctx.moveTo(bf[0] + 8, bf[1]); ctx.lineTo(bf[0], bf[1]); ctx.lineTo(hip[0], hip[1]);
-  ctx.lineTo(sh[0], sh[1]); ctx.lineTo(hc[0] - 3, hc[1] + r);
-  ctx.arc(hc[0], hc[1], r, 1.8, 5.95);
-  ctx.quadraticCurveTo(hc[0] + r + 20, hc[1] - 4, hc[0] + r + 13, hc[1] + 5);
-  ctx.lineTo(hc[0] + r - 1, hc[1] + 6);
-  ctx.lineTo(hc[0] + r - 5, hc[1] + 10); ctx.lineTo(hc[0] + 2, hc[1] + r);
-  ctx.moveTo(sh[0], sh[1] + 3);
-  const arm = dead ? -40 : (grounded ? -Math.sin(ph) * 10 : -14);
-  ctx.lineTo(sh[0] + arm * 0.6, sh[1] + 14 * hf); ctx.lineTo(sh[0] + arm, sh[1] + 26 * hf);
-  ctx.moveTo(hip[0], hip[1]); ctx.lineTo(ff[0], ff[1]); ctx.lineTo(ff[0] + 8, ff[1]);
-  ctx.stroke();
-  ctx.restore();
-  if (dead) drawBubble(X + 40 * k, Y - 140 * k);
+  if (dead) drawBubble(F.head[0] + 50 * k, F.head[1] - 40 * k);
 }
 
 function drawBubble(x, y){
@@ -282,9 +302,7 @@ function frame(now){
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = col; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 5 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  drawGround();
-  ctx.lineWidth = 5 * k;
-  drawFigure();
+  drawWorld();
   $('score').textContent = (state === 'menu' ? 0 : Math.floor(dist / 40)) + ' m';
   requestAnimationFrame(frame);
 }
