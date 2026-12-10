@@ -43,9 +43,9 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 </div>
 <div class="card" id="card">
   <h1 id="title">One Line</h1>
-  <p id="msg">Walk the line as far as it goes. Jump over the sharks that rise out of it, and over the gaps where it breaks.</p>
+  <p id="msg">Walk the line as far as it goes. Jump the sharks and trees that rise out of it, the gaps where it breaks, and the birds.</p>
   <button class="go" id="go" type="button">Start walking</button>
-  <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · hold for a higher jump</div>
+  <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · hold for a higher jump · <a href="studio.html" style="color:inherit">draw your own things</a></div>
 </div>
 <script>
 {
@@ -90,7 +90,12 @@ const S = 80 / 315, NA = 70, NB = 10, NC = 70;
 let DRAWINGS = [], SEQ = [], FLATDOME = null;
 const DRAW = name => DRAWINGS.find(d => d.name === name);
 let frozen = false; // test hook: #frames lets a checker step the walk cycle one drawing at a time
-if (location.hash === '#frames') window.oneLineFrame = i => { frozen = true; animT = i / 10 + 0.05; };
+if (location.hash === '#frames'){
+  window.oneLineFrame = i => { frozen = true; animT = i / 10 + 0.05; };
+  window.oneLinePut = (type, dx, extra) => { nextAt = 1e9; const o = Object.assign(make(type, dist + FX() + dx), extra || {}); obs.push(o); return o.type; };
+  window.oneLineClear = () => { obs = []; nextAt = 1e9; };
+  window.oneLineAhead = () => obs.length ? (obs[0].type === 'thing' ? obs[0].x + obs[0].E.minX * obs[0].sc : obs[0].x - obs[0].w) - (dist + FX()) : 1e9;
+}
 
 function resample(line, n){ // n points evenly spaced along a polyline
   const L = [0]; for (let i = 1; i < line.length; i++) L.push(L[i-1] + Math.hypot(line[i][0]-line[i-1][0], line[i][1]-line[i-1][1]));
@@ -144,6 +149,41 @@ async function loadDrawings(){
   SEQ = DRAWINGS.flatMap((d, i) => Array(d.hold).fill(i));
   const withDome = DRAWINGS.find(d => d.dr);
   FLATDOME = withDome ? withDome.dr.map(q => [q[0], 0]) : Array(40).fill([0, 0]);
+  const st = DRAWINGS[0].hu; HEROTOP = -st.c[1] + st.ry;
+}
+
+// ---- things made in Line Studio: entities/*.svg + entities/entities.json ----
+// Grounded things are one stroke from the ground back to the ground, spliced into the line.
+// Flyers are one closed loop. Sizes are in world units (the walker's torso is 80).
+let ENTS = [], HEROTOP = 115;
+async function loadEntities(){
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden';
+  document.body.appendChild(host);
+  const man = await (await fetch('entities/entities.json')).json();
+  for (const e of man.entities){
+    host.innerHTML = await (await fetch('entities/' + e.file)).text();
+    const svg = host.querySelector('svg'), raw = samplePath(svg.querySelector('#line'));
+    const ys = raw.map(q => q[1]), xs = raw.map(q => q[0]);
+    const top = Math.min(...ys), bot = Math.max(...ys), left = Math.min(...xs), right = Math.max(...xs);
+    if (svg.dataset.floating !== '1'){
+      const gy = +svg.dataset.ground, s = e.height / (gy - top), x0 = raw[0][0];
+      const pts = resample(raw, 200).map(q => [(q[0] - x0) * s, Math.max(0, (gy - q[1]) * s)]);
+      pts[0][1] = pts[pts.length - 1][1] = 0;
+      const minX = (left - x0) * s, maxX = (right - x0) * s, prof = new Array(Math.ceil((maxX - minX) / 2) + 2).fill(0);
+      for (let i = 1; i < pts.length; i++) for (let u = 0; u <= 1; u += 0.25){ // top of the shape, every 2 units
+        const q = lerp(pts[i - 1], pts[i], u), b = Math.round((q[0] - minX) / 2);
+        prof[b] = Math.max(prof[b], q[1]);
+      }
+      ENTS.push({ ...e, ground: true, pts, minX, maxX, end: pts[pts.length - 1][0], prof });
+    } else {
+      const s = e.height / (bot - top), mx = (left + right) / 2, my = (top + bot) / 2;
+      const pts = resample(raw, 170).map(q => [(q[0] - mx) * s, (my - q[1]) * s]);
+      pts.push(pts[0]);
+      ENTS.push({ ...e, ground: false, pts, hw: (right - left) * s / 2, hh: e.height / 2 });
+    }
+  }
+  host.remove();
 }
 
 // ---- world ----
@@ -157,18 +197,43 @@ function reset(){
   dist = 0; speed = 260; obs = []; nextAt = W / k + 160; t = 0;
   py = 0; vy = 0; grounded = true; dead = null; deadT = 0; lag = 0; poseMix = 0;
 }
+function make(type, x){ // x: where the thing starts on the ground
+  const lvl = Math.min(1, dist / 40 / 1500);
+  if (type === 'shark'){ const H = rnd(56, 64 + 4 * lvl); return {type, x, H, L:H * 1.9, w:H * 1.9, swim:rnd(40, 90), ph:Math.floor(rnd(0, 12)), age:0}; }
+  if (type === 'gap') return {type, x, w:rnd(50, 80 + 30 * lvl)};
+  const E = ENTS.find(e => e.name === type);
+  if (E.ground){ const sc = rnd(0.86, 1.04); return {type:'thing', E, sc, x:x - E.minX * sc, w:E.maxX * sc, age:0}; }
+  const al = E.altitude || [125, 150];
+  return {type:'flyer', E, x:x + E.hw, w:E.hw, alt:rnd(al[0], al[1]), fly:rnd(25, 55), ph:rnd(0, 6), age:0};
+}
 function spawn(){
   while (nextAt < dist + W / k + 300){
-    const lvl = Math.min(1, dist / 40 / 1500), x = nextAt;
-    let o;
-    if (Math.random() < 0.68 || obs.length < 1){
-      const H = rnd(56, 64 + 4 * lvl);
-      o = {type:'shark', x, H, L:H * 1.9, w:H * 1.9, swim:rnd(40, 90), ph:Math.floor(rnd(0, 12)), age:0};
-    } else o = {type:'gap', x, w:rnd(50, 80 + 30 * lvl)};
+    const lvl = Math.min(1, dist / 40 / 1500);
+    const pool = [['shark', 0.55], ['gap', 0.22], ...ENTS.map(e => [e.name, e.weight ?? 0.2])];
+    let r = Math.random() * pool.reduce((a, p) => a + p[1], 0), type = pool[0][0];
+    for (const [n, wt] of pool){ if ((r -= wt) < 0){ type = n; break; } }
+    if (obs.length < 1) type = 'shark';
+    const o = make(type, nextAt);
     obs.push(o);
-    nextAt = x + o.w + speed * rnd(1.3, 2.1 - 0.45 * lvl) + 120;
+    nextAt = o.x + o.w + speed * rnd(1.3, 2.1 - 0.45 * lvl) + 120;
   }
   obs = obs.filter(o => o.x + o.w > dist - 120);
+}
+// a grounded thing grows out of the line as it comes on screen
+function thingGeo(o){
+  const E = o.E, g = ease(Math.min(1, o.age / 0.8)), xc = E.end / 2;
+  const sq = 0.35 + 0.65 * g;
+  return { g, pts: E.pts.map(q => [o.x + (xc + (q[0] - xc) * sq) * o.sc, q[1] * g * o.sc]) };
+}
+function thingH(o, X){
+  const g = ease(Math.min(1, o.age / 0.8)), u = (X - o.x) / o.sc;
+  if (u < o.E.minX || u > o.E.maxX) return 0;
+  const P = o.E.prof, b = Math.round((u - o.E.minX) / 2);
+  return Math.max(P[b] || 0, P[b - 1] || 0, P[b + 1] || 0) * o.sc * g;
+}
+function flyerPts(o){ // the loop, with the wings beating
+  const E = o.E, f = 0.5 + 0.5 * Math.sin(t * 9 + o.ph), thr = E.hh * 0.05, y0 = o.alt + Math.sin(t * 2.3 + o.ph) * 5;
+  return E.pts.map(q => [o.x + q[0], y0 + (q[1] > thr ? thr + (q[1] - thr) * (0.2 + 0.8 * f) : q[1])]);
 }
 function gh(x){ // height of the ground under x: 0 on the line, null in a gap
   for (const o of obs) if (o.type === 'gap' && x >= o.x && x <= o.x + o.w) return null;
@@ -208,7 +273,11 @@ function update(dt){
   }
   speed = Math.min(540, 260 + dist / 40 * 0.15);
   dist += speed * dt; spawn();
-  for (const o of obs) if (o.type === 'shark'){ o.x -= o.swim * dt; if (o.x < dist + W / k) o.age += dt; }
+  for (const o of obs){
+    if (o.type === 'shark'){ o.x -= o.swim * dt; if (o.x < dist + W / k) o.age += dt; }
+    if (o.type === 'thing' && o.x + o.E.minX * o.sc < dist + W / k - 20) o.age += dt;
+    if (o.type === 'flyer') o.x -= o.fly * dt;
+  }
   const cx = dist + FX(), g = gh(cx);
   if (!grounded){
     vy -= (jumpHeld && vy > 0 ? 1600 : 2700) * dt;
@@ -218,8 +287,14 @@ function update(dt){
   lag += (Math.max(-7, Math.min(5, vy * 0.008)) - lag) * Math.min(1, dt * 12);
   if (py < -6 && (g !== null || py < -14)) return die('fall');
   for (const o of obs){
-    if (o.type !== 'shark') continue;
-    for (const dx of [-18, 0, 24]) if (py < sharkH(o, cx + dx) - 4){ o.x = Math.max(o.x, cx + 120); py = Math.max(0, py); return die('bite'); }
+    if (o.type === 'shark'){
+      for (const dx of [-18, 0, 24]) if (py < sharkH(o, cx + dx) - 4){ o.x = Math.max(o.x, cx + 120); py = Math.max(0, py); return die('bite'); }
+    } else if (o.type === 'thing'){
+      for (const dx of [-16, 0, 20]) if (py < thingH(o, cx + dx) - 4) return die('bump');
+    } else if (o.type === 'flyer'){
+      const y = o.alt, hw = o.E.hw * 0.7, hh = o.E.hh * 0.6;
+      if (o.x + hw > cx - 16 && o.x - hw < cx + 22 && y + hh > py + 4 && y - hh < py + HEROTOP - 6) return die('bird');
+    }
   }
 }
 
@@ -235,7 +310,7 @@ function gameOver(){
 function start(){ if (!DRAWINGS.length) return; reset(); state = 'play'; $('card').classList.add('hidden'); tone(220, 440, 0.12); }
 $('go').onclick = start;
 $('go').disabled = true; $('go').textContent = 'Loading…';
-loadDrawings().then(() => { $('go').disabled = false; $('go').textContent = 'Start walking'; })
+Promise.all([loadDrawings(), loadEntities().catch(e => console.warn('No entities loaded:', e))]).then(() => { $('go').disabled = false; $('go').textContent = 'Start walking'; })
   .catch(() => { $('msg').textContent = 'The drawings in poses/ could not be loaded. Open this page from a web server, not as a file.'; });
 
 // ---- input: one button ----
@@ -329,6 +404,10 @@ function sharkPath(o, deco){
   });
 }
 
+function thingPath(G){
+  const tt = t * 3;
+  G.pts.forEach((q, i) => ctx.lineTo(sx(q[0] + (q[1] > 2 ? noise(i / 12, tt) * 0.7 : 0)), sy(q[1] + (q[1] > 2 ? noise(i / 12 + 30, tt) * 0.7 : 0))));
+}
 function drawWorld(){
   const F = pose(), tf = toScreen(), pts = F.pts.map(tf);
   const cx = dist + FX(), lift = Math.max(0, py), deco = [];
@@ -336,10 +415,17 @@ function drawWorld(){
   const ins = [{a: cx + first - lift * 0.35, b: cx + last + lift * 0.35, fig: true}];
   const loose = [];
   for (const o of obs){
-    if (o.type !== 'shark') continue;
-    const s = {a: o.x - 0.3 * o.L, b: o.x + o.L + 2, o};
-    if (s.b > ins[0].a && s.a < ins[0].b) loose.push(o); else ins.push(s);
+    let s;
+    if (o.type === 'shark') s = {a: o.x - 0.3 * o.L, b: o.x + o.L + 2, o};
+    else if (o.type === 'thing'){ const G = thingGeo(o); s = {a: G.pts[0][0], b: G.pts[G.pts.length - 1][0], o, G,
+      l: o.x + o.E.minX * o.sc, r: o.x + o.E.maxX * o.sc}; }
+    else continue;
+    if ((s.r ?? s.b) > ins[0].a && (s.l ?? s.a) < ins[0].b) loose.push(s); else ins.push(s);
   }
+  // in the air above a tree, the line goes round the tree rather than through it
+  const fi = ins[0]; fi.fa = fi.a; fi.fb = fi.b;
+  const ui = lift > 1 ? loose.findIndex(s => s.G) : -1;
+  if (ui >= 0){ const T = fi.under = loose.splice(ui, 1)[0]; fi.a = Math.min(fi.a, T.l - 4); fi.b = Math.max(fi.b, T.r + 4); }
   ins.sort((p, q) => p.a - q.a);
   let pen = false, j = 0;
   ctx.beginPath();
@@ -350,15 +436,19 @@ function drawWorld(){
       if (I.fig){
         if (lift > 1){ // in the air the line stretches from the ground straight up to his feet
           let i0 = 0, i1 = pts.length - 1; while (i0 < i1 && F.pts[i0][1] > -3) i0++; while (i1 > i0 && F.pts[i1][1] > -3) i1--;
-          const body = pts.slice(Math.max(0, i0 - 1), i1 + 2);
-          ctx.quadraticCurveTo(sx(I.a) + 10 * k, sy(0), body[0][0], body[0][1]);
+          const body = pts.slice(Math.max(0, i0 - 1), i1 + 2), T = I.under, behind = T && (T.l + T.r) / 2 < cx;
+          let upFrom = I.fa, downTo = I.fb;
+          if (behind){ ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); upFrom = Math.max(T.r + 3, I.fa); ctx.lineTo(sx(upFrom), sy(0)); }
+          else if (T) downTo = Math.min(I.fb, T.l - 3);
+          ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
           trace(body);
-          if (gR !== null) ctx.quadraticCurveTo(sx(I.b) - 10 * k, sy(0), sx(I.b), sy(wob(I.b)));
+          if (T && !behind){ ctx.quadraticCurveTo(sx(downTo) - 10 * k, sy(0), sx(downTo), sy(0)); ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); }
+          if (gR !== null) (T && !behind ? ctx.lineTo(sx(I.b), sy(wob(I.b))) : ctx.quadraticCurveTo(sx(I.b) - 10 * k, sy(0), sx(I.b), sy(wob(I.b))));
         } else {
           ctx.lineTo(pts[0][0], pts[0][1]); trace(pts);
           if (gR !== null) ctx.lineTo(sx(I.b), sy(wob(I.b)));
         }
-      } else sharkPath(I.o, deco);
+      } else if (I.G) thingPath(I.G); else sharkPath(I.o, deco);
       pen = gR !== null || !I.fig;
       x = I.b; continue;
     }
@@ -368,7 +458,11 @@ function drawWorld(){
     ctx.lineTo(sx(x), sy(wob(x)));
   }
   ctx.stroke();
-  for (const o of loose){ ctx.beginPath(); ctx.moveTo(sx(o.x - 0.3 * o.L), sy(0)); sharkPath(o, deco); ctx.stroke(); }
+  for (const s of loose){ ctx.beginPath(); ctx.moveTo(sx(s.a), sy(0)); if (s.G) thingPath(s.G); else sharkPath(s.o, deco); ctx.stroke(); }
+  for (const o of obs) if (o.type === 'flyer'){
+    const p = flyerPts(o).map(q => [sx(q[0]), sy(q[1])]);
+    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (const q of p) ctx.lineTo(q[0], q[1]); ctx.stroke();
+  }
   deco.forEach(f => f());
   if (F.dome){ const d = F.dome.map(tf); ctx.beginPath(); ctx.moveTo(d[0][0], d[0][1]); trace(d); ctx.stroke(); }
   // the floating head: oval, antenna, one stroke for an eye
