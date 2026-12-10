@@ -117,7 +117,7 @@ function build(svg, opts) {
 const avg = a => a.reduce((s, v) => s + v, 0) / (a.length || 1);
 
 // an accent that is flat on the ground at one end of a morph snaps up or down over a short stretch instead of passing through a thin sliver
-const popU = (A, B, id, u) => A.flat && B.flat && A.flat[id] !== B.flat[id] ? ease(clamp(A.flat[id] ? (u - 0.55) / 0.3 : (u - 0.15) / 0.3, 0, 1)) : u;
+const popU = (A, B, id, u) => A.flat && B.flat && A.flat[id] !== B.flat[id] ? ease(clamp(A.flat[id] ? (u - 0.6) / 0.1 : (u - 0.3) / 0.1, 0, 1)) : u;
 
 export function makeShape({ name, closed, keys }) {
   const xs = keys.flatMap(k => k.line.map(p => p[0])), ys = keys.flatMap(k => k.line.map(p => p[1]));

@@ -80,7 +80,15 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 - Keyframes are matched by arc length between pins, so pins keep parts in step (the walker's
   neck corners) and stay sharp.
 - An accent missing from a keyframe collapses to a point, or onto the ground with
-  `data-collapse="ground"`.
+  `data-collapse="ground"`. A ground-collapsed accent pops up or down over a
+  tenth of the morph instead of growing through a thin sliver.
+- `data-hold` is in frames at the object's `fps`; a key morphs into the next over the last 60%
+  of its hold. `data-morph="1"` marks a pass-through drawing (a breakdown): it morphs over its
+  whole hold, so the motion flows A → breakdown → B without stopping on it.
+- The walker has 12 drawings: the 6 poses traced from the video (the source holds only 6 per
+  step), held at the video's beats (stand 2, lean 1, knee 3, reach 4, sit 4, settle 2), plus 6
+  breakdowns at 0.5 frame each. In the breakdowns the upper body leads the feet and the body
+  bobs. Keep long holds on the signature poses: they are the walk's rhythm.
 - Size: `data-unit` world units per SVG unit, or `height` in `objects.json`. The walker's
   torso is 80 units.
 
