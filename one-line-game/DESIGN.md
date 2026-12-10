@@ -1,9 +1,17 @@
-# One Line: how it is built
+# One line, a cat and a crocodile: how it is built
 
-Everything on screen is **one line**. The walker, the hills, the trees, the cats, the sharks
-and the flowers are not drawn on the line: they *are* the line, bent into shape. Birds are pulled
-out of it before they fly. This document explains how the engine keeps that promise, and
-what the first prototype taught us.
+Everything on screen is **one line**. The walker, the hills, the flowers, the cacti, the rocks,
+the cat and the crocodile are not drawn on the line: they *are* the line, bent into shape.
+This document explains how the engine keeps that promise, and what the first prototype taught us.
+
+## The game
+
+Keep going as far as you can. Jump the gaps, the rocks (sometimes two close together: one
+jump clears both), the cacti, the cat (arched it needs a held jump, flat a tap) and the
+crocodile (snapping jaws). Hills, with flowers or a cactus on them, are walked over; flowers
+lie down as you pass. There is no score on screen: **progress is colour**. The line starts
+grey and, the further you get, slowly takes on a tint that drifts round the colour wheel
+(`inkAt()` in `game/game.js`). The distance is shown only on the card at the end.
 
 ## Lessons from the prototype
 
@@ -34,7 +42,7 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 - **No two different things' lines ever cross.** Where that cannot be avoided, the thing
   yields (a flower lies down) or it is a collision (you hit it).
 - **What you see is what you hit.** Collisions are tested on the drawn line itself, accents
-  included (a shark's teeth, the walker's head, a cat's tail). Tethers also keep a small clearance
+  included (a crocodile's teeth, the walker's head, a cat's tail). Tethers also keep a small clearance
   from them.
 
 ## The parts
@@ -106,16 +114,17 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 | `weight` | How often it turns up |
 | `height`, `scale` | Size in world units, and a random range around it |
 | `enter: "rise"` | It is pushed up through the line as it comes on screen |
-| `fps`, `sequence` | How its keyframes play, e.g. the shark's snap |
+| `fps`, `sequence` | How its keyframes play, e.g. the crocodile's snap |
 | `swim` | It moves towards the walker |
 | `altitude` | Flyers' height. They fly above the walker: walk under them, never jump into them |
 | `carries` | Terrain that sometimes has something standing on it |
+| `pair` | Chance that a second, smaller one follows close behind (rocks) |
 
-## Why birds fly high
+## Why flyers fly high (none in this game, but the engine supports them)
 
 A jumping walker is joined to the ground by the line on both sides, which encloses the space
 under him. Anything that passed under him would have to cross the line. So in this world
-nothing can: birds fly at 300-325, above head height and above a short jump (head about 225),
+nothing can: flyers (the old bird) flew at 300-325, above head height and above a short jump (head about 225),
 but within reach of a held jump (head about 300). Jumping into one ends the walk. The spawner
 leaves room after each bird, so its pass never coincides with something that needs a high jump.
 
