@@ -449,15 +449,15 @@ function drawWorld(){
           // over a tree the legs of the line bend round its crown, never through it
           const hT = T ? T.o.E.top * T.o.sc * T.G.g + 8 : 0;
           if (behind){
-            ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); upFrom = Math.max(T.r + 6, I.fa); ctx.lineTo(sx(upFrom), sy(0));
-            ctx.bezierCurveTo(sx(upFrom + 4), sy(hT * 0.5), sx(upFrom), sy(hT), body[0][0], body[0][1]);
+            ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); upFrom = Math.max(T.r + 10, I.fa); ctx.lineTo(sx(upFrom), sy(0));
+            ctx.bezierCurveTo(sx(upFrom + 8), sy(hT * 0.5), sx(upFrom + 6), sy(hT + 4), body[0][0], body[0][1]);
           } else if (T){
-            downTo = Math.min(I.fb, T.l - 6);
+            downTo = Math.min(I.fb, T.l - 10);
             ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
           } else ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
           trace(body);
           if (T && !behind){
-            ctx.bezierCurveTo(sx(downTo), sy(hT), sx(downTo - 4), sy(hT * 0.5), sx(downTo), sy(0));
+            ctx.bezierCurveTo(sx(downTo - 6), sy(hT + 4), sx(downTo - 8), sy(hT * 0.5), sx(downTo), sy(0));
             ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G);
           }
           if (gR !== null) (T && !behind ? ctx.lineTo(sx(I.b), sy(wob(I.b))) : ctx.quadraticCurveTo(sx(I.b) - 10 * k, sy(0), sx(I.b), sy(wob(I.b))));
