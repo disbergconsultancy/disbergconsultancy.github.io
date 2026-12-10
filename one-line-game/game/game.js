@@ -213,18 +213,20 @@ export function createGame({ canvas, lib, demo = false, only = null, palette = n
     }
   }
 
-  // ---- progress shows only as colour: the background starts black and walks through the palette
-  // (lib.man.palette, hex colours, e.g. from a coolors.co link), one colour per STEP metres, there and
-  // back again. The line (and the card text) switch between light and dark so they always read.
+  // ---- progress shows only as colour: the background starts black, fades into the first colour of the
+  // palette (lib.man.palette, hex colours, e.g. from a coolors.co link), then moves on one colour every
+  // STEP metres, looping from the last back to the first. The line (and the card text) switch between
+  // light and dark so they always read.
   const hex = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
   const STEP = 120;
-  const stops = [[0, 0, 0], ...(palette?.length ? palette : lib.man.palette || ['#16112b', '#2a1530', '#0f2a33']).map(hex)];
+  const pal = (palette?.length ? palette : lib.man.palette || ['#16112b', '#2a1530', '#0f2a33']).map(hex);
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const blend = (A, B, f) => A.map((a, j) => Math.round(a + (B[j] - a) * f));
   function bgAt(dist) {
-    const m = G.state === 'menu' ? 0 : dist / 40;
-    const n = stops.length - 1, cyc = 2 * n, t = (m / STEP) % cyc, u = t <= n ? t : cyc - t;
-    const i = Math.min(n - 1, Math.floor(u)), f = u - i, A = stops[i], B = stops[i + 1];
-    return A.map((a, j) => Math.round(a + (B[j] - a) * f));
+    const m = G.state === 'menu' ? 0 : dist / 40, t = m / STEP;
+    if (t < 1) return blend([0, 0, 0], pal[0], t);
+    const u = (t - 1) % pal.length, i = Math.floor(u);
+    return blend(pal[i], pal[(i + 1) % pal.length], u - i);
   }
   const css = c => `rgb(${c.join(' ')})`;
   let lastBg = '', lastInk = '';
@@ -251,7 +253,7 @@ export function createGame({ canvas, lib, demo = false, only = null, palette = n
   reset(); build(); requestAnimationFrame(frame);
 
   return {
-    G, ahead,
+    G, ahead, names: () => lib.defs.map(d => d.name),
     start() { reset(); G.state = 'play'; },
     press() { G.held = true; jump(); },
     release() { G.held = false; },

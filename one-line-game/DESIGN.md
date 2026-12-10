@@ -9,10 +9,12 @@ This document explains how the engine keeps that promise, and what the first pro
 Keep going as far as you can. Jump the gaps, the rocks (sometimes two close together: one
 jump clears both), the cacti, the cat (arched it needs a held jump, flat a tap) and the
 crocodile (snapping jaws). Hills, with flowers or a cactus on them, are walked over; flowers
-lie down as you pass. There is no score on screen: **progress is colour**. The line stays
-grey; the background starts black and, the further you get, slowly fills with a deep tint
-that swings between teal, blue, violet and plum, kept dark so the line always reads
-(`bgAt()` in `game/game.js`). The distance is shown only on the card at the end.
+lie down as you pass. There is no score on screen: **progress is colour**. The background starts
+black and fades through the `palette` in `shapes/objects.json` (Coolors' "ocean to ember",
+coolors.co/palette/001219-005f73-0a9396-94d2bd-e9d8a6-ee9b00-ca6702-bb3e03-ae2012-9b2226),
+one colour every 120 m, looping from the last back to the first. The line and card text turn
+dark on light colours (`bgAt()` in `game/game.js`). Add `?palette=…` (the tail of a coolors
+link) to the page address to try another palette. The distance is shown only on the card at the end.
 
 ## Lessons from the prototype
 

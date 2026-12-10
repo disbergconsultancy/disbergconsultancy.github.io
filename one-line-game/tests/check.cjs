@@ -42,7 +42,7 @@ const TYPES = { '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'applica
   await page.evaluate(() => localStorage.setItem('oneline-custom', JSON.stringify([{ name: 'testbump', role: 'decor', weight: 1, svg: '<svg xmlns="http://www.w3.org/2000/svg" data-ground="100" data-unit="0.5"><g data-key="a"><path class="line" d="M0 100 L10 100 Q20 60 30 100 L40 100"/></g></svg>' }])));
   await page.goto('http://game.test/index.html?again#test');
   await page.waitForFunction(() => window.oneLine && !document.getElementById('go').disabled);
-  const custom = await page.evaluate(() => document.getElementById('msg').textContent.includes('testbump'));
+  const custom = await page.evaluate(() => oneLine.names().includes('testbump'));
   if (!custom) fail.push('a Line Studio drawing did not reach the game');
   await page.evaluate(() => localStorage.removeItem('oneline-custom'));
   await browser.close();
