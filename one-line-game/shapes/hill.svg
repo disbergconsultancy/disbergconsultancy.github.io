@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" data-name="hill" data-ground="200" data-origin-x="160" data-unit="1" data-points="90">
+  <!-- One Line shape: a hill. Terrain: the walker walks over it, and other things can stand on it. -->
+  <rect width="320" height="240" fill="#000"/>
+  <line x1="0" y1="200" x2="320" y2="200" stroke="#444" stroke-width="1" stroke-dasharray="4 4"/>
+  <g data-key="hill" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+    <path class="line" d="M30 200 L35 199.8 L40 199.4 L45 198.6 L50 197.6 L55 196.3 L60 194.7 L65 192.9 L70 190.9 L75 188.8 L80 186.4 L85 184 L90 181.5 L95 179 L100 176.5 L105 174 L110 171.6 L115 169.2 L120 167.1 L125 165.1 L130 163.3 L135 161.7 L140 160.4 L145 159.4 L150 158.6 L155 158.2 L160 158 L165 158.2 L170 158.6 L175 159.4 L180 160.4 L185 161.7 L190 163.3 L195 165.1 L200 167.1 L205 169.2 L210 171.6 L215 174 L220 176.5 L225 179 L230 181.5 L235 184 L240 186.4 L245 188.8 L250 190.9 L255 192.9 L260 194.7 L265 196.3 L270 197.6 L275 198.6 L280 199.4 L285 199.8 L290 200"/>
+  </g>
+</svg>

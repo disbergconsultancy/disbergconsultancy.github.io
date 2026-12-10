@@ -4,208 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Line Studio</title>
-<meta name="claude:search" content="Line Studio turns a silhouette image into a single continuous line for the One Line game. Drop in a picture or pick the tree or bird demo, adjust threshold, simplification and smoothing, and watch the shape grow out of the ground line before copying or downloading the SVG. A black-and-white vectorizer for continuous-line drawings.">
+<meta name="claude:search" content="Line Studio is where new things for the One Line game are made. Draw a shape straight out of the ground line next to a life-size ghost of the walker, or trace a silhouette image, add keyframes, and watch the real game engine splice it into the line while the walker meets it. Checks show whether it stays one line, never crosses, and can be cleared. Play with it in the game or download the SVG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a quiet workbench next to the game: same black, same chalk line.
-   IDEA: a light table: the illustration on the left, the single line it becomes on the right.
-   PICTURE: the live preview, where the ground line rises to trace the shape, is the hero.
-   COLOUR and TYPE: black #000, line grey #c8c8c8, one pink #e0457b for markers; Caveat title, Inter controls.
-   LAYOUT: two panels side by side above 860px, stacked below; controls under the panels. */
-:root{color-scheme:dark;--bg:#000;--ink:#d6d6d6;--line:#c8c8c8;--mute:#8a8a8a;--edge:#2a2a2a;--pink:#e0457b}
+/* VOICE: a workbench for the line, plain and direct.
+   IDEA: you draw on the same line the game is made of; the game itself is the preview.
+   COLOUR and TYPE: black, line #c8c8c8, Caveat headings, Inter body; green/amber only on check marks. */
+:root{color-scheme:dark;--ink:#c8c8c8;--dim:#8a8a8a;--edge:#333;--ok:#7bd88f;--warn:#f0b35a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
-header{padding:20px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
-h1{font:700 44px/1.05 Caveat,cursive;margin:0}
-header p{margin:0;color:var(--mute);max-width:62ch}
-header a{color:var(--ink)}
-main{padding:12px max(4vw,16px) 40px;max-width:1240px}
-.panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
-@media(max-width:860px){.panels{grid-template-columns:minmax(0,1fr)}}
-.panel{border:1px solid var(--edge);border-radius:10px;overflow:hidden;position:relative}
-.panel h2{font:600 13px Inter,sans-serif;color:var(--mute);margin:0;padding:10px 12px;border-bottom:1px solid var(--edge)}
-.fig{position:relative;height:clamp(300px,40vw,500px)}
-.fig canvas{position:absolute;inset:0;width:100%;height:100%}
-#drop{background:#f4f1ea}
-#drop.over{outline:3px dashed var(--pink);outline-offset:-10px}
-.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 24px;margin-top:18px}
-label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
-label b{color:var(--ink);font-weight:600}
-input[type=range]{width:100%;accent-color:var(--line);min-height:28px}
-select,input[type=text],input[type=number]{font:16px Inter,sans-serif;background:#0d0d0d;color:var(--ink);border:1px solid var(--edge);border-radius:8px;min-height:44px;padding:0 10px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
-button,.btn{font:600 15px Inter,sans-serif;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:24px;min-height:44px;padding:0 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
-button:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
-#status{color:var(--mute);font-size:14px}
-textarea{width:100%;min-height:150px;margin-top:12px;background:#0d0d0d;color:var(--mute);border:1px solid var(--edge);border-radius:8px;font:12px/1.4 ui-monospace,monospace;padding:10px}
-.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;min-height:44px}
+body{margin:0;background:#000;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:18px 24px 6px}
+h1{font:700 40px/1 Caveat,cursive;margin:0}
+header p{margin:0;color:var(--dim);max-width:70ch}
+a{color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 24px 24px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.panel{border:1px solid var(--edge);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.panel h2{font:600 13px Inter,sans-serif;margin:0;padding:8px 12px;color:var(--dim);border-bottom:1px solid var(--edge);display:flex;justify-content:space-between;gap:8px}
+canvas{display:block;width:100%;touch-action:none}
+#board{aspect-ratio:8/5;cursor:crosshair}
+#preview{aspect-ratio:8/5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--edge)}
+button,.btn{font:600 14px Inter,sans-serif;color:var(--ink);background:#000;border:2px solid var(--ink);border-radius:22px;min-height:40px;padding:0 14px;cursor:pointer}
+button.on{background:var(--ink);color:#000}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
+input[type=text],select,input[type=number]{font:15px Inter,sans-serif;color:var(--ink);background:#111;border:1px solid #444;border-radius:8px;min-height:38px;padding:0 10px}
+.keys{display:flex;gap:6px;flex-wrap:wrap}
+.keys button{min-height:34px;padding:0 10px;border-width:1.5px}
+.checks{list-style:none;margin:0;padding:10px 12px;display:grid;gap:6px}
+.checks li{display:flex;gap:8px}
+.checks .m{width:1.4em;text-align:center;font-weight:700}
+.ok .m{color:var(--ok)} .warn .m{color:var(--warn)} .wait .m{color:var(--dim)}
+.hint{color:var(--dim);font-size:13px;padding:0 12px 10px;margin:0}
+.grow{flex:1}
 </style>
 </head>
 <body>
 <header>
   <h1>Line Studio</h1>
-  <p>Turn a silhouette into one continuous line for <a href="./">One Line</a>. Drop in a dark shape on a light background, or a transparent PNG.</p>
+  <p>Draw a thing out of the line: start on the ground, draw, come back down. The grey walker shows the size. Or trace a silhouette. The right side is the real game using it. <a href="index.html">Back to One Line</a></p>
 </header>
 <main>
-  <div class="panels">
-    <section class="panel"><h2>Illustration: drop an image here</h2><div class="fig" id="drop"><canvas id="src"></canvas></div></section>
-    <section class="panel"><h2>As one line, growing out of the ground</h2><div class="fig" style="background:#000"><canvas id="out"></canvas></div></section>
-  </div>
-  <div class="row">
-    <span class="btn file">Choose image<input type="file" id="file" accept="image/*"></span>
-    <button type="button" data-demo="tree">Tree demo</button>
-    <button type="button" data-demo="bird">Bird demo</button>
-    <span id="status"></span>
-  </div>
-  <div class="controls">
-    <label><span>Threshold <b id="vThreshold"></b></span><input type="range" id="threshold" min="20" max="240" value="128"></label>
-    <label><span>Simplify <b id="vSimplify"></b></span><input type="range" id="simplify" min="0.3" max="6" step="0.1" value="1.6"></label>
-    <label><span>Smooth <b id="vSmooth"></b></span><input type="range" id="smooth" min="0" max="4" step="1" value="2"></label>
-    <label><span>Placement</span><select id="mode"><option value="auto">Auto</option><option value="ground">Stands on the ground</option><option value="float">Floats (its own loop)</option></select></label>
-    <label class="check"><input type="checkbox" id="invert"> Invert (light shape on dark)</label>
-  </div>
-  <div class="controls">
-    <label><span>Name</span><input type="text" id="name" value="thing"></label>
-    <label><span>Role in the game</span><select id="role"><option value="obstacle">Obstacle (jump over it)</option><option value="flyer">Flyer (crosses the sky)</option><option value="decoration">Decoration</option></select></label>
-    <label><span>Height in the game (torso is 80)</span><input type="number" id="height" value="90" min="10" max="400"></label>
-  </div>
-  <div class="row">
-    <button type="button" id="copy">Copy SVG</button>
-    <a class="btn" id="download" download="thing.svg">Download SVG</a>
-    <button type="button" id="copyJson">Copy entities.json entry</button>
-  </div>
-  <textarea id="svgText" readonly aria-label="SVG output"></textarea>
+  <section class="panel" aria-label="Drawing board">
+    <h2><span>Drawing board</span><span id="boardNote">Draw with the mouse, pen or finger</span></h2>
+    <canvas id="board" width="1280" height="800" aria-label="Drawing board: draw a stroke from the ground line"></canvas>
+    <div class="row">
+      <span style="color:var(--dim);font-size:13px">Keyframes</span>
+      <div class="keys" id="keys"></div>
+      <button type="button" id="addKey" title="Add a keyframe to animate it">+ keyframe</button>
+      <button type="button" id="delKey">Remove</button>
+      <span class="grow"></span>
+      <button type="button" id="clear">Clear</button>
+    </div>
+    <div class="row">
+      <label class="btn" style="display:inline-flex;flex-direction:row;align-items:center">Trace an image…<input type="file" id="file" accept="image/*" hidden></label>
+      <button type="button" data-example="cactus">Example: cactus</button>
+      <button type="button" data-example="bird">Example: traced bird</button>
+    </div>
+  </section>
+  <section class="panel" aria-label="Preview in the game">
+    <h2><span>In the game</span><span id="stats"></span></h2>
+    <canvas id="preview" aria-label="Preview: the walker meets your drawing in the real game"></canvas>
+    <ul class="checks" id="checks"></ul>
+    <div class="row">
+      <label>Name<input type="text" id="name" value="cactus" maxlength="24"></label>
+      <label>What it is<select id="role">
+        <option value="obstacle">Obstacle: jump over it</option>
+        <option value="decor">Decoration: lies down as you pass</option>
+        <option value="terrain">Terrain: walk over it</option>
+        <option value="flyer">Flyer: a loop pulled out of the line</option>
+      </select></label>
+      <label>Keyframes per second<input type="number" id="fps" value="2" min="0.5" max="12" step="0.5"></label>
+    </div>
+    <div class="row">
+      <button type="button" id="play">Play with it in One Line</button>
+      <button type="button" id="download">Download SVG</button>
+      <button type="button" id="copy">Copy objects.json entry</button>
+    </div>
+    <p class="hint" id="hint"></p>
+  </section>
 </main>
-<script src="lineify.js"></script>
-<script>
-{
-const $ = id => document.getElementById(id);
-const src = $('src'), out = $('out'), sctx = src.getContext('2d'), octx = out.getContext('2d');
-const SIZE = 400;
-let image = null, result = null, svgText = '', t0 = performance.now();
-
-// demo silhouettes, drawn the way an illustrator would block them in
-const DEMOS = {
-  tree(c){
-    c.fillStyle = '#111';
-    c.beginPath(); c.moveTo(168, 384); c.quadraticCurveTo(190, 372, 192, 330); c.lineTo(190, 196); c.lineTo(212, 196); c.lineTo(210, 330); c.quadraticCurveTo(212, 372, 238, 384); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(193, 300); c.lineTo(116, 266); c.lineTo(122, 254); c.lineTo(194, 280); c.fill(); // a side branch
-    for (const [x, y, r] of [[200, 160, 72], [140, 190, 48], [262, 188, 50], [168, 104, 50], [236, 100, 52]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-    return { name: 'tree', role: 'obstacle', height: 105, mode: 'ground' };
-  },
-  bird(c){
-    c.fillStyle = '#111';
-    c.beginPath(); c.ellipse(205, 222, 88, 38, -0.08, 0, 7); c.fill();
-    c.beginPath(); c.arc(118, 196, 32, 0, 7); c.fill();
-    c.beginPath(); c.moveTo(92, 188); c.lineTo(46, 202); c.lineTo(92, 208); c.fill();
-    c.beginPath(); c.moveTo(280, 214); c.lineTo(348, 178); c.lineTo(334, 218); c.lineTo(352, 252); c.lineTo(278, 236); c.fill();
-    c.beginPath(); c.moveTo(170, 208); c.quadraticCurveTo(210, 120, 286, 70); c.quadraticCurveTo(272, 150, 250, 214); c.fill();
-    c.fillStyle = '#f4f1ea'; c.beginPath(); c.arc(112, 188, 6, 0, 7); c.fill(); // eye
-    return { name: 'bird', role: 'flyer', height: 44, mode: 'float' };
-  }
-};
-
-function fit(cv){ const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); cv.width = r.width * d; cv.height = r.height * d; return d; }
-function showSource(){
-  const d = fit(src); sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.fillStyle = '#f4f1ea'; sctx.fillRect(0, 0, src.width, src.height);
-  if (!image) return;
-  const s = Math.min(src.width / image.width, src.height / image.height) * 0.92;
-  sctx.drawImage(image, (src.width - image.width * s) / 2, (src.height - image.height * s) / 2, image.width * s, image.height * s);
-}
-function convert(){
-  if (!image) return;
-  const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
-  const x = c.getContext('2d'); x.drawImage(image, 0, 0);
-  try {
-    result = Lineify.fromImageData(x.getImageData(0, 0, c.width, c.height), {
-      threshold: +$('threshold').value, simplify: +$('simplify').value, smooth: +$('smooth').value, mode: $('mode').value, invert: $('invert').checked });
-    svgText = Lineify.toSVG(result, { name: $('name').value });
-    $('status').textContent = `${result.floating ? 'Floats' : 'Stands on the ground'} · ${result.loops.length} outline${result.loops.length > 1 ? 's' : ''} joined into one line · ${result.path.length} points`;
-  } catch (e) { result = null; svgText = ''; $('status').textContent = e.message; }
-  $('svgText').value = svgText;
-  $('download').href = svgText ? URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' })) : '#';
-  $('download').download = ($('name').value || 'thing') + '.svg';
-  t0 = performance.now();
-}
-function drawOut(now){
-  const d = Math.min(devicePixelRatio || 1, 2);
-  if (out.width !== Math.round(out.getBoundingClientRect().width * d)) fit(out);
-  const W = out.width, H = out.height;
-  octx.setTransform(1, 0, 0, 1, 0, 0); octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H);
-  octx.strokeStyle = '#c8c8c8'; octx.lineWidth = 3 * d; octx.lineCap = octx.lineJoin = 'round';
-  if (result){
-    const b = result.bbox, G = result.ground, s = Math.min(W * 0.7 / (b.x1 - b.x0), H * 0.72 / (G - b.y0 + 1));
-    const ox = W / 2 - (b.x0 + b.x1) / 2 * s, gy = H * 0.86;
-    const X = x => ox + x * s, Y = y => gy + (y - G) * s;
-    const p = ((now - t0) / 2600) % 1.4, g = Math.min(1, p / 0.8), e = g * g * (3 - 2 * g);
-    const P = result.path;
-    octx.beginPath();
-    if (!result.floating){ // the flat ground rises into the shape
-      octx.moveTo(0, gy); octx.lineTo(X(P[0][0]), gy);
-      P.forEach(q => octx.lineTo(X(q[0]), gy + (Y(q[1]) - gy) * e));
-      octx.lineTo(W, gy);
-    } else { // a floating loop is drawn in, like a pen tracing it
-      octx.moveTo(0, gy); octx.lineTo(W, gy);
-      const n = Math.max(2, Math.floor(P.length * e));
-      octx.moveTo(X(P[0][0]), Y(P[0][1])); for (let i = 1; i < n; i++) octx.lineTo(X(P[i][0]), Y(P[i][1]));
-    }
-    octx.stroke();
-  }
-  requestAnimationFrame(drawOut);
-}
-function load(img, meta){
-  image = img;
-  if (meta){ $('name').value = meta.name; $('role').value = meta.role; $('height').value = meta.height; $('mode').value = meta.mode; }
-  showSource(); convert();
-}
-function demo(which){
-  const c = document.createElement('canvas'); c.width = c.height = SIZE;
-  const x = c.getContext('2d'); x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, SIZE, SIZE);
-  const meta = DEMOS[which](x);
-  const img = new Image(); img.onload = () => load(img, meta); img.src = c.toDataURL();
-}
-function readFile(f){
-  if (!f || !f.type.startsWith('image/')) { $('status').textContent = 'That file is not an image.'; return; }
-  const img = new Image();
-  img.onload = () => { // keep big images to a workable size
-    const s = Math.min(1, 600 / Math.max(img.width, img.height));
-    if (s === 1) return load(img);
-    const c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s;
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const small = new Image(); small.onload = () => load(small); small.src = c.toDataURL();
-  };
-  img.src = URL.createObjectURL(f);
-  $('name').value = f.name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9-]/gi, '-').toLowerCase() || 'thing';
-}
-
-$('file').onchange = e => readFile(e.target.files[0]);
-const drop = $('drop');
-drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
-drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); readFile(e.dataTransfer.files[0]); });
-document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => demo(b.dataset.demo));
-for (const id of ['threshold', 'simplify', 'smooth']){
-  const show = () => $('v' + id[0].toUpperCase() + id.slice(1)).textContent = $(id).value;
-  $(id).addEventListener('input', () => { show(); convert(); }); show();
-}
-$('mode').onchange = convert; $('invert').onchange = convert; $('name').onchange = convert;
-const copy = async (text, btn, label) => {
-  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch (e) { btn.textContent = 'Copy failed: select the text below'; }
-  setTimeout(() => btn.textContent = label, 1600);
-};
-$('copy').onclick = () => svgText && copy(svgText, $('copy'), 'Copy SVG');
-$('copyJson').onclick = () => {
-  const e = { name: $('name').value, file: $('name').value + '.svg', role: $('role').value, height: +$('height').value };
-  if (e.role === 'flyer') e.altitude = [70, 86];
-  copy(JSON.stringify(e), $('copyJson'), 'Copy entities.json entry');
-};
-new ResizeObserver(showSource).observe(src);
-window.LineStudio = { demo, get svg(){ return svgText; }, get result(){ return result; } }; // used by the tests
-demo('tree');
-requestAnimationFrame(drawOut);
-}
-</script>
+<script src="engine/lineify.js"></script>
+<script type="module" src="studio/studio.js"></script>
 </body>
 </html>

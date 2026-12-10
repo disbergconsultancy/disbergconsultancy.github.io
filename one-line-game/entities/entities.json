@@ -1,6 +1,0 @@
-{
-  "entities": [
-    { "name": "tree", "file": "tree.svg", "role": "obstacle", "height": 105, "weight": 0.2 },
-    { "name": "bird", "file": "bird.svg", "role": "flyer", "height": 44, "altitude": [70, 86], "weight": 0.16 }
-  ]
-}

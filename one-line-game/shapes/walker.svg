@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" data-name="walker" data-ground="575" data-origin-x="320" data-unit="0.254" data-points="150">
+  <!-- One Line shape: the walker. One layer per pose (data-key), played in order with data-hold frames at 10 fps.
+       class="line": the body, ONE stroke from the ground back to the ground.
+       class="pin": the two neck corners, so poses morph part to part.
+       class="accent": head, antenna, eye, and the folded leg (dome) that lies down on the ground when absent. -->
+  <rect width="640" height="640" fill="#000"/>
+  <line x1="0" y1="575" x2="640" y2="575" stroke="#444" stroke-width="2" stroke-dasharray="6 6"/>
+  <g data-key="stand" data-hold="2" transform="translate(102 0)" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path class="line" d="M270 575 Q292 570 300 547 L300 547 Q262 525 233.5 518.5 Q205 512 178 506 L178 506 Q172 522 161 526 Q150 530 134 529 Q118 528 112.5 516.5 Q107 505 112.5 487.5 Q118 470 134 430 Q150 390 190 262 L190 262 L246 265 Q256 330 265.5 375 Q275 420 320 512 L320 512 Q365 515 378.5 520 Q392 525 397 538.5 Q402 552 412 575 L412 575"/>
+    <ellipse class="accent" data-id="head" cx="222" cy="138" rx="125" ry="85" transform="rotate(-2.3 222 138)"/>
+    <path class="accent" data-id="antenna" d="M285 58 Q300 30 325 8"/>
+    <path class="accent" data-id="eye" d="M315 140 L317 165"/>
+    <circle class="pin" cx="190" cy="262" r="6" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="246" cy="265" r="6" fill="#e0457b" stroke="none"/>
+  </g>
+  <g data-key="lean" data-hold="1" transform="translate(95 0)" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path class="line" d="M230 575 Q234 560 248 537 L248 537 Q200 530 165 522.5 Q130 515 115 501.5 Q100 488 96.5 459 Q93 430 106.5 390 Q120 350 142.5 320 Q165 290 200 252 L200 252 L250 257 Q238 300 235 400 L235 400 Q265 405 281.5 412.5 Q298 420 296.5 435 Q295 450 278.5 459 Q262 468 258.5 474 Q255 480 261.5 497.5 Q268 515 294 517.5 Q320 520 330 527.5 Q340 535 339 547.5 Q338 560 322 577 L322 577"/>
+    <ellipse class="accent" data-id="head" cx="295" cy="157" rx="135" ry="88" transform="rotate(4.6 295 157)"/>
+    <path class="accent" data-id="antenna" d="M370 85 Q378 55 378 28"/>
+    <path class="accent" data-id="eye" d="M386 170 L387 192"/>
+    <circle class="pin" cx="200" cy="252" r="6" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="250" cy="257" r="6" fill="#e0457b" stroke="none"/>
+  </g>
+  <g data-key="knee" data-hold="3" transform="translate(33.5 0)" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path class="line" d="M180 575 L160 552 L184 530 L190 510 Q155 440 157.5 405 Q160 370 180 335 Q200 300 258 257 L258 257 L315 265 Q285 320 282.5 345 Q280 370 290 382.5 Q300 395 358 425 L358 425 Q368 404 385 397 Q402 390 422 392.5 Q442 395 451 408.5 Q460 422 456 437 Q452 452 436 461 Q420 470 402.5 471.5 Q385 473 364 462 L364 462 Q330 452 307.5 459 Q285 466 238 500 L238 500 Q284 520 291 534 Q298 548 270 578 L270 578"/>
+    <ellipse class="accent" data-id="head" cx="403" cy="184" rx="141" ry="74" transform="rotate(5.2 403 184)"/>
+    <path class="accent" data-id="antenna" d="M485 112 Q488 80 478 52"/>
+    <path class="accent" data-id="eye" d="M498 190 L498 212"/>
+    <circle class="pin" cx="258" cy="257" r="6" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="315" cy="265" r="6" fill="#e0457b" stroke="none"/>
+  </g>
+  <g data-key="reach" data-hold="4" transform="translate(-12.5 0)" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path class="line" d="M130 575 Q128 515 134 507.5 Q140 500 155 501.5 Q170 503 175 486.5 Q180 470 188 445 Q196 420 205.5 387.5 Q215 355 236.5 326.5 Q258 298 300 275 L300 275 L365 285 Q318 330 309 362.5 Q300 395 314 420 Q328 445 364 450 Q400 455 476 455 L476 455 Q474 412 481 399 Q488 386 501.5 382.5 Q515 379 528 386.5 Q541 394 545 412 Q549 430 544.5 447.5 Q540 465 527.5 473 Q515 481 492 478 L492 478 Q350 502 215 527 L215 527 Q210 548 232 575 L232 575"/>
+    <ellipse class="accent" data-id="head" cx="460" cy="177" rx="130" ry="83" transform="rotate(5.2 460 177)"/>
+    <path class="accent" data-id="antenna" d="M530 95 Q540 68 538 40"/>
+    <path class="accent" data-id="eye" d="M532 165 L533 190"/>
+    <circle class="pin" cx="300" cy="275" r="6" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="365" cy="285" r="6" fill="#e0457b" stroke="none"/>
+  </g>
+  <g data-key="sit" data-hold="4" transform="translate(-32.5 0)" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path class="line" d="M140 575 Q138 515 145 496.5 Q152 478 171 470 Q190 462 208 470 Q226 478 240 498 L240 498 Q262 478 277 456.5 Q292 435 302 405 Q312 375 316 347.5 Q320 320 325 285 L325 285 L380 290 Q405 360 415 400 Q425 440 428.5 472.5 Q432 505 436 520 L436 520 Q455 490 473.5 485 Q492 480 507 489 Q522 498 523.5 514 Q525 530 512.5 543 Q500 556 470 575 L470 575"/>
+    <ellipse class="accent" data-id="head" cx="397" cy="100" rx="122" ry="85" transform="rotate(5.7 397 100)"/>
+    <path class="accent" data-id="antenna" d="M455 25 Q470 10 485 0"/>
+    <path class="accent" data-id="eye" d="M458 95 L455 118"/>
+    <path class="accent" data-id="dome" data-collapse="ground" d="M190 575 Q245 532 277.5 516 Q310 500 341 496 Q372 492 390 500 Q408 508 414 524 Q420 540 414 555 Q408 570 354 572.5 Q300 575 190 575 L190 575"/>
+    <circle class="pin" cx="325" cy="285" r="6" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="380" cy="290" r="6" fill="#e0457b" stroke="none"/>
+  </g>
+  <g data-key="settle" data-hold="2" transform="translate(2.5 0)" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path class="line" d="M330 575 Q337 548 341 535 Q345 522 327.5 508.5 Q310 495 286 495.5 Q262 496 241 513 Q220 530 197.5 542.5 Q175 555 162.5 547.5 Q150 540 154 526 Q158 512 179 496 Q200 480 216 474 Q232 468 246 444 Q260 420 272.5 385 Q285 350 290 275 L290 275 L345 275 Q370 330 377.5 375 Q385 420 382 512 L382 512 Q430 515 437.5 522.5 Q445 530 455 575 L455 575"/>
+    <ellipse class="accent" data-id="head" cx="319" cy="98" rx="129" ry="92" transform="rotate(3.4 319 98)"/>
+    <path class="accent" data-id="antenna" d="M405 40 Q425 18 445 0"/>
+    <path class="accent" data-id="eye" d="M390 107 L390 127"/>
+    <circle class="pin" cx="290" cy="275" r="6" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="345" cy="275" r="6" fill="#e0457b" stroke="none"/>
+  </g>
+</svg>

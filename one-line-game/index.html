@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>One Line</title>
-<meta name="claude:search" content="One Line is an endless walking game in which a little figure is drawn out of the same thin white line as the ground. The line bends up into his body and legs in a four-pose walk cycle while his oval head floats above, and sharks rise out of the line and snap at him. The player taps or presses Space to jump over the sharks and the breaks in the line. A black-and-white line-art runner in the spirit of late-90s line-drawn dance videos.">
+<meta name="claude:search" content="One Line is an endless walking game where the whole world is one continuous white line on black. The line bends up into a little walker, rolls into hills, grows trees and flowers, rises into snapping sharks, and pulls birds out of itself that fly at the walker. Tap or press Space to jump; hold for a higher jump. Includes Line Studio for drawing new things out of the line.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -43,33 +43,21 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 </div>
 <div class="card" id="card">
   <h1 id="title">One Line</h1>
-  <p id="msg">Walk the line as far as it goes. Jump the sharks and trees that rise out of it, the gaps where it breaks, and the birds.</p>
+  <p id="msg">Walk the line as far as it goes. Everything here is drawn by one line: the walker, the hills, the trees, the sharks, even the birds it throws into the sky. Jump what bites, walk over the rest.</p>
   <button class="go" id="go" type="button">Start walking</button>
   <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · hold for a higher jump · <a href="studio.html" style="color:inherit">draw your own things</a></div>
 </div>
-<script>
-{
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+<script type="module">
+import { loadLibrary, createGame } from './game/game.js';
 const $ = id => document.getElementById(id);
-const LINE = '#c8c8c8';
-let W = 0, H = 0, k = 1, base = 0, dpr = 1;
-function resize(){
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = innerWidth; H = innerHeight;
-  cv.width = W * dpr; cv.height = H * dpr;
-  k = Math.max(0.5, Math.min(1.4, Math.min(H / 560, W / 680)));
-  base = H * 0.68;
-}
-const ro = new ResizeObserver(resize); ro.observe(document.body); resize();
-
 let best = 0;
-try { best = +localStorage.getItem('oneline-best') || 0; } catch(e) {}
+try { best = +localStorage.getItem('oneline-best') || 0; } catch (e) {}
 const showBest = () => { $('best').textContent = best ? 'best ' + best + ' m' : ''; };
 showBest();
 
 // ---- sound ----
 let ac = null, soundOn = true;
-function tone(f1, f2, dur, type = 'triangle', vol = 0.12){
+function tone(f1, f2, dur, type = 'triangle', vol = 0.12) {
   if (!soundOn) return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -77,451 +65,49 @@ function tone(f1, f2, dur, type = 'triangle', vol = 0.12){
     o.type = type; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
     g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur);
-  } catch(e) {}
+  } catch (e) {}
 }
-function mumble(){ for (let i = 0; i < 5; i++) setTimeout(() => tone(180 + Math.random() * 160, 120 + Math.random() * 90, 0.09, 'sawtooth', 0.05), i * 85); }
+const SOUNDS = {
+  jump: () => tone(300, 620, 0.14), land: () => tone(140, 90, 0.06, 'sine', 0.08), snap: () => tone(900, 500, 0.08, 'sine', 0.05),
+  die: () => { for (let i = 0; i < 5; i++) setTimeout(() => tone(180 + Math.random() * 160, 120 + Math.random() * 90, 0.09, 'sawtooth', 0.05), i * 85); }
+};
 $('mute').onclick = () => { soundOn = !soundOn; $('mute').textContent = soundOn ? 'Sound on' : 'Sound off'; };
 
-// ---- the walker: drawings live in poses/*.svg (see poses/README.md) ----
-// Each SVG holds one drawing in reference pixels: ground at y 575, torso 315 px tall.
-// The browser samples the paths; every drawing is resampled to the same number of
-// points, split at the two neck markers, so matching parts morph into each other.
-const S = 80 / 315, NA = 70, NB = 10, NC = 70;
-let DRAWINGS = [], SEQ = [], FLATDOME = null;
-const DRAW = name => DRAWINGS.find(d => d.name === name);
-let frozen = false; // test hook: #frames lets a checker step the walk cycle one drawing at a time
-if (location.hash === '#frames'){
-  window.oneLineFrame = i => { frozen = true; animT = i / 10 + 0.05; };
-  window.oneLinePut = (type, dx, extra) => { nextAt = 1e9; const o = Object.assign(make(type, dist + FX() + dx), extra || {}); obs.push(o); return o.type; };
-  window.oneLineClear = () => { obs = []; nextAt = 1e9; };
-  window.oneLineAhead = () => obs.length ? (obs[0].type === 'thing' ? obs[0].x + obs[0].E.minX * obs[0].sc : obs[0].x - obs[0].w) - (dist + FX()) : 1e9;
-}
+// things drawn in Line Studio and sent here with "Play with it"
+let custom = [];
+try { custom = JSON.parse(localStorage.getItem('oneline-custom') || '[]'); } catch (e) {}
 
-function resample(line, n){ // n points evenly spaced along a polyline
-  const L = [0]; for (let i = 1; i < line.length; i++) L.push(L[i-1] + Math.hypot(line[i][0]-line[i-1][0], line[i][1]-line[i-1][1]));
-  const res = []; let j = 0;
-  for (let m = 0; m < n; m++){
-    const target = L[L.length-1] * m / (n - 1);
-    while (j < L.length - 2 && L[j+1] < target) j++;
-    const u = (target - L[j]) / ((L[j+1] - L[j]) || 1);
-    res.push([line[j][0] + (line[j+1][0]-line[j][0]) * u, line[j][1] + (line[j+1][1]-line[j][1]) * u]);
-  }
-  return res;
-}
-function samplePath(el){ // any SVG path or shape -> fine polyline in its own (transformed) coordinates
-  const len = el.getTotalLength(), n = Math.max(24, Math.ceil(len / 2)), m = el.transform.baseVal.consolidate();
-  const out = [];
-  for (let i = 0; i <= n; i++){
-    let q = el.getPointAtLength(len * i / n);
-    if (m) q = q.matrixTransform(m.matrix);
-    out.push([q.x, q.y]);
-  }
-  return out;
-}
-async function loadDrawings(){
-  const host = document.createElement('div');
-  host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden';
-  document.body.appendChild(host);
-  const man = await (await fetch('poses/poses.json')).json();
-  const out = [];
-  for (const p of man.poses){
-    host.innerHTML = await (await fetch('poses/' + p.file)).text();
-    const svg = host.querySelector('svg'), $s = id => svg.querySelector('#' + id);
-    const nb = $s('neck-back'), nf = $s('neck-front');
-    const neck = [+nb.getAttribute('cx'), +nb.getAttribute('cy')], neck2 = [+nf.getAttribute('cx'), +nf.getAttribute('cy')];
-    const gy = +($s('ground')?.getAttribute('y1') || 575), ox = (neck[0] + neck2[0]) / 2;
-    const U = q => [(q[0] - ox) * S, (q[1] - gy) * S];
-    const line = samplePath($s('line'));
-    const near = t => line.reduce((bi, q, i) => Math.hypot(q[0]-t[0], q[1]-t[1]) < Math.hypot(line[bi][0]-t[0], line[bi][1]-t[1]) ? i : bi, 0);
-    let a = near(neck), b = near(neck2); if (a > b) [a, b] = [b, a];
-    const r = [...resample(line.slice(0, a + 1), NA), ...resample(line.slice(a, b + 1), NB).slice(1), ...resample(line.slice(b), NC).slice(1)].map(U);
-    r[0][2] = r[NA - 1][2] = r[NA + NB - 2][2] = r[r.length - 1][2] = 1; // ends and neck corners stay crisp
-    const dome = $s('dome'), head = $s('head');
-    const rot = head.transform.baseVal.consolidate();
-    const tilt = rot ? Math.atan2(rot.matrix.b, rot.matrix.a) : 0;
-    const hc = U([+head.getAttribute('cx'), +head.getAttribute('cy')]);
-    out.push({ name: p.name, hold: p.hold, r, dr: dome ? resample(samplePath(dome), 40).map(U) : null,
-      hu: { c: hc, rx: +head.getAttribute('rx') * S, ry: +head.getAttribute('ry') * S, tilt,
-            ant: resample(samplePath($s('antenna')), 8).map(U), eye: resample(samplePath($s('eye')), 2).map(U) } });
-  }
-  host.remove();
-  DRAWINGS = out;
-  SEQ = DRAWINGS.flatMap((d, i) => Array(d.hold).fill(i));
-  const withDome = DRAWINGS.find(d => d.dr);
-  FLATDOME = withDome ? withDome.dr.map(q => [q[0], 0]) : Array(40).fill([0, 0]);
-  const st = DRAWINGS[0].hu; HEROTOP = -st.c[1] + st.ry;
-}
-
-// ---- things made in Line Studio: entities/*.svg + entities/entities.json ----
-// Grounded things are one stroke from the ground back to the ground, spliced into the line.
-// Flyers are one closed loop. Sizes are in world units (the walker's torso is 80).
-let ENTS = [], HEROTOP = 115;
-async function loadEntities(){
-  const host = document.createElement('div');
-  host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden';
-  document.body.appendChild(host);
-  const man = await (await fetch('entities/entities.json')).json();
-  for (const e of man.entities){
-    host.innerHTML = await (await fetch('entities/' + e.file)).text();
-    const svg = host.querySelector('svg'), raw = samplePath(svg.querySelector('#line'));
-    const ys = raw.map(q => q[1]), xs = raw.map(q => q[0]);
-    const top = Math.min(...ys), bot = Math.max(...ys), left = Math.min(...xs), right = Math.max(...xs);
-    if (svg.dataset.floating !== '1'){
-      const gy = +svg.dataset.ground, s = e.height / (gy - top), x0 = raw[0][0];
-      const pts = resample(raw, 200).map(q => [(q[0] - x0) * s, Math.max(0, (gy - q[1]) * s)]);
-      pts[0][1] = pts[pts.length - 1][1] = 0;
-      const minX = (left - x0) * s, maxX = (right - x0) * s, prof = new Array(Math.ceil((maxX - minX) / 2) + 2).fill(0);
-      for (let i = 1; i < pts.length; i++) for (let u = 0; u <= 1; u += 0.25){ // top of the shape, every 2 units
-        const q = lerp(pts[i - 1], pts[i], u), b = Math.round((q[0] - minX) / 2);
-        prof[b] = Math.max(prof[b], q[1]);
-      }
-      const end = pts[pts.length - 1][0], out = pts.filter(q => (q[0] < -2 || q[0] > end + 2) && q[1] > 2);
-      const cb = out.length ? Math.min(...out.map(q => q[1])) : 0; // where the trunk (the part standing in the line) ends
-      ENTS.push({ ...e, ground: true, pts, minX, maxX, end, prof, cb, top: Math.max(...prof) });
-    } else {
-      const s = e.height / (bot - top), mx = (left + right) / 2, my = (top + bot) / 2;
-      const pts = resample(raw, 170).map(q => [(q[0] - mx) * s, (my - q[1]) * s]);
-      pts.push(pts[0]);
-      ENTS.push({ ...e, ground: false, pts, hw: (right - left) * s / 2, hh: e.height / 2 });
-    }
-  }
-  host.remove();
-}
-
-// ---- world ----
-let state = 'menu', dist = 0, speed = 260, obs = [], nextAt = 0, t = 0;
-let py = 0, vy = 0, grounded = true, jumpHeld = false, lag = 0, animT = 0, poseMix = 0;
-let dead = null, deadT = 0, scribble = [];
-const FX = () => W / k * 0.26;
-const rnd = (a, b) => a + Math.random() * (b - a);
-
-function reset(){
-  dist = 0; speed = 260; obs = []; nextAt = W / k + 160; t = 0;
-  py = 0; vy = 0; grounded = true; dead = null; deadT = 0; lag = 0; poseMix = 0;
-}
-function make(type, x){ // x: where the thing starts on the ground
-  const lvl = Math.min(1, dist / 40 / 1500);
-  if (type === 'shark'){ const H = rnd(56, 64 + 4 * lvl); return {type, x, H, L:H * 1.9, w:H * 1.9, swim:rnd(40, 90), ph:Math.floor(rnd(0, 12)), age:0}; }
-  if (type === 'gap') return {type, x, w:rnd(50, 80 + 30 * lvl)};
-  const E = ENTS.find(e => e.name === type);
-  if (E.ground){ const sc = rnd(0.88, 1.02); return {type:'thing', E, sc, x:x - E.minX * sc, w:E.maxX * sc, age:0}; }
-  const al = E.altitude || [125, 150];
-  return {type:'flyer', E, x:x + E.hw, w:E.hw, alt:rnd(al[0], al[1]), fly:rnd(25, 55), ph:rnd(0, 6), age:0};
-}
-function spawn(){
-  while (nextAt < dist + W / k + 300){
-    const lvl = Math.min(1, dist / 40 / 1500);
-    const pool = [['shark', 0.55], ['gap', 0.22], ...ENTS.map(e => [e.name, e.weight ?? 0.2])];
-    let r = Math.random() * pool.reduce((a, p) => a + p[1], 0), type = pool[0][0];
-    for (const [n, wt] of pool){ if ((r -= wt) < 0){ type = n; break; } }
-    if (obs.length < 1) type = 'shark';
-    const o = make(type, nextAt);
-    obs.push(o);
-    nextAt = o.x + o.w + speed * rnd(1.3, 2.1 - 0.45 * lvl) + 120;
-  }
-  obs = obs.filter(o => o.x + o.w > dist - 120);
-}
-// a grounded thing grows out of the line as it comes on screen
-// first the trunk pinches up out of the line, then the rest unfolds from the trunk top
-function thingGeo(o){
-  const E = o.E, g = Math.min(1, o.age / 0.8), xc = E.end / 2, cb = E.cb;
-  const a = ease(Math.min(1, g / 0.45)), b = ease(Math.max(0, Math.min(1, (g - 0.3) / 0.7)));
-  const pts = E.pts.map(q => {
-    if (!cb) return [q[0], q[1] * a];
-    if (q[1] <= cb) return [q[0], q[1] * a];
-    return [xc + (q[0] - xc) * b, cb * a + (q[1] - cb) * b];
-  });
-  return { g, pts: pts.map(q => [o.x + q[0] * o.sc, q[1] * o.sc]) };
-}
-function thingH(o, X){
-  const g = ease(Math.min(1, o.age / 0.8)), u = (X - o.x) / o.sc;
-  if (u < o.E.minX || u > o.E.maxX) return 0;
-  const P = o.E.prof, b = Math.round((u - o.E.minX) / 2);
-  return Math.max(P[b] || 0, P[b - 1] || 0, P[b + 1] || 0) * o.sc * g;
-}
-function flyerPts(o){ // the loop, with the wings beating
-  const E = o.E, f = 0.5 + 0.5 * Math.sin(t * 9 + o.ph), thr = E.hh * 0.05, y0 = o.alt + Math.sin(t * 2.3 + o.ph) * 5;
-  return E.pts.map(q => [o.x + q[0], y0 + (q[1] > thr ? thr + (q[1] - thr) * (0.2 + 0.8 * f) : q[1])]);
-}
-function gh(x){ // height of the ground under x: 0 on the line, null in a gap
-  for (const o of obs) if (o.type === 'gap' && x >= o.x && x <= o.x + o.w) return null;
-  return 0;
-}
-const SNAP = [0, 0, 0, 0, 0.3, 0.3, 0.3, 1, 1, 0.5, 0, 0];
-function openOf(o){ const c = t * 6 + o.ph, i = Math.floor(c), n = SNAP.length; return SNAP[i % n] + (SNAP[(i + 1) % n] - SNAP[i % n]) * ease(c - i); }
-function sharkH(o, X){ // how tall a shark is at world x, jaws included
-  const G = sharkGeo(o), front = G.x - 0.25 * G.L * G.op;
-  if (X < front || X > G.x + G.L) return 0;
-  const top = G.H * (1 + 1.2 * G.op), knee = G.x + 0.45 * G.L;
-  return X <= knee ? top : top * (1 - (X - knee) / (G.L * 0.55));
-}
-
-function die(kind){
-  if (dead) return;
-  dead = kind; deadT = 0; mumble();
-  scribble = Array.from({length: 7}, () => [rnd(-1, 1), rnd(0.4, 1)]);
-  const m = Math.floor(dist / 40);
-  if (m > best){ best = m; try { localStorage.setItem('oneline-best', best); } catch(e) {} }
-}
-function jump(){
-  if (state !== 'play' || dead || !grounded) return;
-  vy = 770; grounded = false; tone(300, 620, 0.14);
-}
-
-function update(dt){
-  t += dt;
-  if (!frozen) animT += dt * (state === 'menu' ? 1 : speed / 240);
-  poseMix += ((!grounded || dead ? 1 : 0) - poseMix) * Math.min(1, dt * 16);
-  if (state === 'menu'){ dist += 70 * dt; return; }
-  if (dead){
-    deadT += dt;
-    if (dead === 'fall'){ vy -= 1900 * dt; py += vy * dt; }
-    if (deadT > 1.1 && state === 'play') gameOver();
-    return;
-  }
-  speed = Math.min(540, 260 + dist / 40 * 0.15);
-  dist += speed * dt; spawn();
-  for (const o of obs){
-    if (o.type === 'shark'){ o.x -= o.swim * dt; if (o.x < dist + W / k) o.age += dt; }
-    if (o.type === 'thing' && o.x + o.E.minX * o.sc < dist + W / k - 20) o.age += dt;
-    if (o.type === 'flyer') o.x -= o.fly * dt;
-  }
-  const cx = dist + FX(), g = gh(cx);
-  if (!grounded){
-    vy -= (jumpHeld && vy > 0 ? 1600 : 2700) * dt;
-    py += vy * dt;
-    if (g !== null && py <= 0 && py > -30 && vy <= 0){ py = 0; vy = 0; grounded = true; tone(140, 90, 0.06, 'sine', 0.08); }
-  } else if (g === null){ grounded = false; vy = 0; }
-  lag += (Math.max(-7, Math.min(5, vy * 0.008)) - lag) * Math.min(1, dt * 12);
-  if (py < -6 && (g !== null || py < -14)) return die('fall');
-  for (const o of obs){
-    if (o.type === 'shark'){
-      for (const dx of [-18, 0, 24]) if (py < sharkH(o, cx + dx) - 4){ o.x = Math.max(o.x, cx + 120); py = Math.max(0, py); return die('bite'); }
-    } else if (o.type === 'thing'){
-      for (const dx of [-16, 0, 20, 30]) if (py < thingH(o, cx + dx) - 4) return die('bump');
-    } else if (o.type === 'flyer'){
-      const y = o.alt, hw = o.E.hw * 0.75, hh = o.E.hh * 0.7;
-      if (o.x + hw > cx - 16 && o.x - hw < cx + 22 && y + hh > py + 4 && y - hh < py + HEROTOP - 6) return die('bird');
-    }
-  }
-}
-
-function gameOver(){
-  state = 'over';
-  const m = Math.floor(dist / 40);
-  $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random() * 4)];
-  $('msg').textContent = m + ' metres' + (m >= best && m > 0 ? ' — a new best.' : '. Best so far: ' + best + ' m.');
-  $('go').textContent = 'Walk again';
-  $('keys').classList.add('hidden');
-  $('card').classList.remove('hidden'); showBest(); $('go').focus();
-}
-function start(){ if (!DRAWINGS.length) return; reset(); state = 'play'; $('card').classList.add('hidden'); tone(220, 440, 0.12); }
-$('go').onclick = start;
 $('go').disabled = true; $('go').textContent = 'Loading…';
-Promise.all([loadDrawings(), loadEntities().catch(e => console.warn('No entities loaded:', e))]).then(() => { $('go').disabled = false; $('go').textContent = 'Start walking'; })
-  .catch(() => { $('msg').textContent = 'The drawings in poses/ could not be loaded. Open this page from a web server, not as a file.'; });
+let game;
+loadLibrary('shapes/', custom).then(lib => {
+  game = createGame({ canvas: $('c'), lib, on: {
+    sound: n => SOUNDS[n]?.(),
+    score: m => { $('score').textContent = m + ' m'; },
+    over: m => {
+      if (m > best) { best = m; try { localStorage.setItem('oneline-best', best); } catch (e) {} }
+      $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random() * 4)];
+      $('msg').textContent = m + ' metres' + (m >= best && m > 0 ? ' — a new best.' : '. Best so far: ' + best + ' m.');
+      $('go').textContent = 'Walk again'; $('keys').classList.add('hidden');
+      $('card').classList.remove('hidden'); showBest(); $('go').focus();
+    } } });
+  if (location.hash === '#test') window.oneLine = game;
+  if (custom.length) $('msg').textContent += ' Your own drawings are in the mix: ' + custom.map(c => c.name).join(', ') + '.';
+  $('go').disabled = false; $('go').textContent = 'Start walking';
+}).catch(e => { console.error(e); $('msg').textContent = 'The drawings in shapes/ could not be loaded. Open this page from a web server, not as a file.'; });
 
-// ---- input: one button ----
+function start() { if (!game) return; game.start(); $('card').classList.add('hidden'); tone(220, 440, 0.12); }
+$('go').onclick = start;
 addEventListener('keydown', e => {
   if (!['Space', 'ArrowUp', 'KeyW'].includes(e.code)) return;
   e.preventDefault();
-  if (state !== 'play'){ if (!e.repeat && document.activeElement !== $('go')) start(); return; }
-  if (!e.repeat){ jumpHeld = true; jump(); }
+  if (!game) return;
+  if (game.G.state !== 'play') { if (!e.repeat && document.activeElement !== $('go')) start(); return; }
+  if (!e.repeat) game.press();
 });
-addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) jumpHeld = false; });
-cv.addEventListener('pointerdown', e => { if (state === 'play'){ jumpHeld = true; jump(); } });
-const up = () => { jumpHeld = false; };
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-
-// ---- drawing ----
-const sx = x => (x - dist) * k, sy = h => base - h * k;
-const wob = x => 0.35 * Math.sin(x * 0.037) + 0.25 * Math.sin(x * 0.113 + 2) + 0.15 * Math.sin(x * 0.29 + 1);
-const boilSeed = () => Math.floor(t * 8); // the line is redrawn 8 times a second
-const jit = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return (v - Math.floor(v) - 0.5) * 1.2; };
-const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-
-const ease = u => u * u * (3 - 2 * u);
-const mixPts = (A, B, u) => A.map((q, i) => [q[0] + (B[i][0] - q[0]) * u, q[1] + (B[i][1] - q[1]) * u, q[2] || B[i][2]]);
-const mixHead = (A, B, u) => ({ c:lerp(A.c, B.c, u), rx:A.rx + (B.rx - A.rx) * u, ry:A.ry + (B.ry - A.ry) * u, tilt:A.tilt + (B.tilt - A.tilt) * u,
-  ant:A.ant.map((q, i) => lerp(q, B.ant[i], u)), eye:A.eye.map((q, i) => lerp(q, B.eye[i], u)) });
-function noise(x, s){ // smooth 2-D value noise from jit()
-  const i = Math.floor(x), f = ease(x - i), j = Math.floor(s), g = ease(s - j);
-  const n = (a, b) => jit(a, b);
-  return (n(i, j) * (1 - f) + n(i + 1, j) * f) * (1 - g) + (n(i, j + 1) * (1 - f) + n(i + 1, j + 1) * f) * g;
-}
-function pose(){
-  // walk: hold each drawing, then morph into the next over the end of its hold
-  const f = (animT * 10) % SEQ.length;
-  let i = 0, s0 = 0; while (s0 + DRAWINGS[i].hold <= f){ s0 += DRAWINGS[i].hold; i++; }
-  const d = DRAWINGS[i], n = DRAWINGS[(i + 1) % DRAWINGS.length], win = Math.min(1, d.hold * 0.6);
-  const u = ease(Math.max(0, Math.min(1, (f - (s0 + d.hold - win)) / win)));
-  let pts = mixPts(d.r, n.r, u), hu = mixHead(d.hu, n.hu, u);
-  let dome = mixPts(d.dr || FLATDOME, n.dr || FLATDOME, u), domeAmt = (d.dr ? 1 - u : 0) + (n.dr ? u : 0);
-  // jumping eases into the knee drawing, falling or being bitten into the sit
-  const target = dead ? DRAW('settle') : DRAW('knee');
-  if (poseMix > 0.001){ pts = mixPts(pts, target.r, poseMix); hu = mixHead(hu, target.hu, poseMix); domeAmt *= 1 - poseMix; }
-  // the line drifts a little, as if redrawn by hand, but smoothly
-  const tt = t * 3;
-  pts = pts.map((q, k2) => [q[0] + noise(k2 / 14, tt) * 0.9, q[1] + (q[1] < -1.5 ? noise(k2 / 14 + 40, tt) * 0.9 : 0), q[2]]);
-  return { pts, hu, dome: domeAmt > 0.02 ? dome.map(q => [q[0], q[1] * Math.min(1, domeAmt * 1.4)]) : null };
-}
-function toScreen(){
-  const X = FX() * k, Yb = sy(py);
-  return p => [X + p[0] * k, Yb + p[1] * k, p[2]];
-}
-function trace(pts){
-  for (let i = 1; i < pts.length - 1; i++){
-    const p = pts[i], q = pts[i + 1];
-    if (p[2]) ctx.lineTo(p[0], p[1]);
-    else ctx.quadraticCurveTo(p[0], p[1], q[2] ? q[0] : (p[0] + q[0]) / 2, q[2] ? q[1] : (p[1] + q[1]) / 2);
-  }
-  const e = pts[pts.length - 1]; ctx.lineTo(e[0], e[1]);
-}
-
-// A shark is a stretch of the line: a front wall, jaws that swing open, a sloping back.
-function sharkGeo(o){
-  const g = Math.min(1, o.age / 0.9), op = openOf(o), H = o.H * (0.3 + 0.7 * g), L = o.L * (0.5 + 0.5 * g), x = o.x;
-  const end = [x + L, 0];
-  const bt = lerp([x + 0.09 * L, 1.04 * H], [x + 0.95 * L, 1.2 * H], op);
-  return { op, H, L, x, g, end, bt,
-    lo: lerp([x, 0.96 * H], [x - 0.25 * L, 0.65 * H], op),
-    co: lerp([x + 0.42 * L, 0.28 * H], [x + 0.45 * L, 1.1 * H], op),
-    up: lerp([x + 0.01 * L, H], [x - 0.05 * L, 2.2 * H], op),
-    ctl: lerp(lerp(bt, end, 0.5), [x + L, 0.7 * H], Math.max(0, (op - 0.7) / 0.3)) }; // the back stays straight until the jaws are wide open
-}
-function sharkPath(o, deco){
-  const G = sharkGeo(o), P = q => [sx(q[0]), sy(q[1])];
-  if (G.g < 0.45){ // first it breaks the line as a small double peak
-    const h = o.H * (0.25 + G.g), x = G.x;
-    for (const q of [[x, 0], [x + 0.08 * o.L, h], [x + 0.17 * o.L, h * 0.35], [x + 0.27 * o.L, h * 0.85], [x + 0.4 * o.L, 0], [G.x + G.L, 0]]) ctx.lineTo(...P(q));
-    return;
-  }
-  ctx.lineTo(...P([G.x, 0])); ctx.lineTo(...P(G.lo)); ctx.lineTo(...P(G.co)); ctx.lineTo(...P(G.up)); ctx.lineTo(...P(G.bt));
-  ctx.quadraticCurveTo(...P(G.ctl), ...P(G.end));
-  deco.push(() => {
-    ctx.beginPath();
-    const rungs = (a, b, n, from = 0.12, to = 0.88) => { // teeth: short ticks crossing the jaw edge
-      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len * 3.4, ny = dx / len * 3.4;
-      for (let i = 0; i < n; i++){ const u = from + (to - from) * i / (n - 1), q = [a[0] + dx * u, a[1] + dy * u]; ctx.moveTo(...P([q[0] - nx, q[1] - ny])); ctx.lineTo(...P([q[0] + nx, q[1] + ny])); }
-    };
-    if (G.op < 0.2) rungs(G.up, G.co, 4, 0.18, 0.85);
-    else { rungs(G.up, G.co, 4); rungs(G.lo, G.co, 3); }
-    const eye = G.op > 0.5 ? lerp(G.up, G.bt, 0.3) : lerp(G.bt, G.end, 0.32);
-    for (const d of [0, 7]){ const q = [eye[0] + d, eye[1] - 6 - d * 0.35]; ctx.moveTo(...P(q)); ctx.lineTo(...P([q[0] + 2.2, q[1] - 1.2])); }
-    ctx.stroke();
-  });
-}
-
-function thingPath(G){
-  const tt = t * 3;
-  G.pts.forEach((q, i) => ctx.lineTo(sx(q[0] + (q[1] > 2 ? noise(i / 12, tt) * 0.7 : 0)), sy(q[1] + (q[1] > 2 ? noise(i / 12 + 30, tt) * 0.7 : 0))));
-}
-function drawWorld(){
-  const F = pose(), tf = toScreen(), pts = F.pts.map(tf);
-  const cx = dist + FX(), lift = Math.max(0, py), deco = [];
-  const first = F.pts[0][0], last = F.pts[F.pts.length - 1][0];
-  const ins = [{a: cx + first - lift * 0.35, b: cx + last + lift * 0.35, fig: true}];
-  const loose = [];
-  for (const o of obs){
-    let s;
-    if (o.type === 'shark') s = {a: o.x - 0.3 * o.L, b: o.x + o.L + 2, o};
-    else if (o.type === 'thing'){ const G = thingGeo(o); s = {a: G.pts[0][0], b: G.pts[G.pts.length - 1][0], o, G,
-      l: o.x + o.E.minX * o.sc, r: o.x + o.E.maxX * o.sc}; }
-    else continue;
-    if ((s.r ?? s.b) > ins[0].a && (s.l ?? s.a) < ins[0].b) loose.push(s); else ins.push(s);
-  }
-  // in the air above a tree, the line goes round the tree rather than through it
-  const fi = ins[0]; fi.fa = fi.a; fi.fb = fi.b;
-  const ui = lift > 1 ? loose.findIndex(s => s.G) : -1;
-  if (ui >= 0){ const T = fi.under = loose.splice(ui, 1)[0]; fi.a = Math.min(fi.a, T.l - 4); fi.b = Math.max(fi.b, T.r + 4); }
-  ins.sort((p, q) => p.a - q.a);
-  let pen = false, j = 0;
-  ctx.beginPath();
-  for (let x = dist - 10; x <= dist + W / k + 10; x += 3){
-    if (j < ins.length && x >= ins[j].a){
-      const I = ins[j++], gL = gh(I.a), gR = gh(I.b);
-      if (pen && gL !== null) ctx.lineTo(sx(I.a), sy(wob(I.a))); else ctx.moveTo(sx(I.a), sy(gL === null ? -6 : 0));
-      if (I.fig){
-        if (lift > 1){ // in the air the line stretches from the ground straight up to his feet
-          let i0 = 0, i1 = pts.length - 1; while (i0 < i1 && F.pts[i0][1] > -3) i0++; while (i1 > i0 && F.pts[i1][1] > -3) i1--;
-          const body = pts.slice(Math.max(0, i0 - 1), i1 + 2), T = I.under, behind = T && (T.l + T.r) / 2 < cx;
-          let upFrom = I.fa, downTo = I.fb;
-          // over a tree the legs of the line bend round its crown, never through it
-          const hT = T ? T.o.E.top * T.o.sc * T.G.g + 8 : 0;
-          if (behind){
-            ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); upFrom = Math.max(T.r + 10, I.fa); ctx.lineTo(sx(upFrom), sy(0));
-            ctx.bezierCurveTo(sx(upFrom + 8), sy(hT * 0.5), sx(upFrom + 6), sy(hT + 4), body[0][0], body[0][1]);
-          } else if (T){
-            downTo = Math.min(I.fb, T.l - 10);
-            ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
-          } else ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
-          trace(body);
-          if (T && !behind){
-            ctx.bezierCurveTo(sx(downTo - 6), sy(hT + 4), sx(downTo - 8), sy(hT * 0.5), sx(downTo), sy(0));
-            ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G);
-          }
-          if (gR !== null) (T && !behind ? ctx.lineTo(sx(I.b), sy(wob(I.b))) : ctx.quadraticCurveTo(sx(I.b) - 10 * k, sy(0), sx(I.b), sy(wob(I.b))));
-        } else {
-          ctx.lineTo(pts[0][0], pts[0][1]); trace(pts);
-          if (gR !== null) ctx.lineTo(sx(I.b), sy(wob(I.b)));
-        }
-      } else if (I.G) thingPath(I.G); else sharkPath(I.o, deco);
-      pen = gR !== null || !I.fig;
-      x = I.b; continue;
-    }
-    const g = gh(x);
-    if (g === null){ if (pen){ ctx.lineTo(sx(x), sy(-6)); pen = false; } continue; }
-    if (!pen){ ctx.moveTo(sx(x), sy(gh(x - 3) === null ? -6 : 0)); pen = true; }
-    ctx.lineTo(sx(x), sy(wob(x)));
-  }
-  ctx.stroke();
-  for (const s of loose){ ctx.beginPath(); ctx.moveTo(sx(s.a), sy(0)); if (s.G) thingPath(s.G); else sharkPath(s.o, deco); ctx.stroke(); }
-  for (const o of obs) if (o.type === 'flyer'){
-    const p = flyerPts(o).map(q => [sx(q[0]), sy(q[1])]);
-    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (const q of p) ctx.lineTo(q[0], q[1]); ctx.stroke();
-  }
-  deco.forEach(f => f());
-  if (F.dome){ const d = F.dome.map(tf); ctx.beginPath(); ctx.moveTo(d[0][0], d[0][1]); trace(d); ctx.stroke(); }
-  // the floating head: oval, antenna, one stroke for an eye
-  const H = F.hu, tt = t * 3;
-  const off = [0, lag - (dead ? deadT * 90 : 0)];
-  const hp = q => tf([q[0] + off[0], q[1] + off[1]]);
-  const c = hp(H.c);
-  ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(H.tilt + (dead ? deadT * 4 : 0));
-  ctx.beginPath(); ctx.ellipse(noise(1, tt) * 0.6 * k, 0, (H.rx + noise(2, tt) * 0.5) * k, (H.ry + noise(3, tt) * 0.4) * k, 0, 0, Math.PI * 2);
-  ctx.stroke(); ctx.restore();
-  if (!dead){
-    ctx.beginPath();
-    for (const part of [H.ant, H.eye]) part.map(hp).forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
-    ctx.stroke();
-  }
-  if (dead) drawBubble(c[0] + 110 * k, c[1] + 10 * k);
-}
-
-function drawBubble(x, y){
-  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-  const s = Math.min(1, deadT * 6);
-  ctx.scale(s, s);
-  ctx.beginPath(); ctx.ellipse(0, 0, 58, 32, 0, 0, Math.PI * 2);
-  ctx.moveTo(-22, 28); ctx.lineTo(-38, 50); ctx.lineTo(-8, 31); ctx.stroke();
-  ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-40, 0);
-  scribble.forEach(([dy, h], i) => { const x0 = -40 + i * 12; ctx.bezierCurveTo(x0 + 3, -16 * h, x0 + 9, 16 * h + dy * 6, x0 + 12, dy * 3); });
-  ctx.stroke(); ctx.restore();
-}
-
-let last = performance.now();
-function frame(now){
-  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-  update(dt);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = LINE; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (DRAWINGS.length) drawWorld();
-  $('score').textContent = (state === 'menu' ? 0 : Math.floor(dist / 40)) + ' m';
-  requestAnimationFrame(frame);
-}
-reset(); requestAnimationFrame(frame);
-}
+addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) game?.release(); });
+$('c').addEventListener('pointerdown', () => { if (game?.G.state === 'play') game.press(); });
+const up = () => game?.release();
+$('c').addEventListener('pointerup', up); $('c').addEventListener('pointercancel', up);
 </script>
 </body>
 </html>

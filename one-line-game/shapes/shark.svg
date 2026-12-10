@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" data-name="shark" data-ground="200" data-origin-x="160" data-unit="1" data-points="120">
+  <!-- One Line shape: a shark is the line rising into a wall with jaws. Keys: closed, half, open.
+       Pins mark the jaw corners so the keys morph corner to corner. Accents are the teeth and the eye. -->
+  <rect width="320" height="240" fill="#000"/>
+  <line x1="0" y1="200" x2="320" y2="200" stroke="#444" stroke-width="1" stroke-dasharray="4 4"/>
+  <g data-key="closed" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+    <path class="line" d="M160 200 L160 142.4 L207.9 183.2 L161.1 140 L170.3 137.6 Q222.1 168.8 274 200"/>
+    <circle class="pin" cx="160" cy="142.4" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="207.9" cy="183.2" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="161.1" cy="140" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="170.3" cy="137.6" r="2" fill="#e0457b" stroke="none"/>
+    <path class="accent" data-id="tooth0" d="M167.2 150.3 L171.9 145.3"/>
+    <path class="accent" data-id="tooth1" d="M177.7 159.9 L182.3 154.9"/>
+    <path class="accent" data-id="tooth2" d="M188.1 169.6 L192.7 164.6"/>
+    <path class="accent" data-id="tooth3" d="M198.6 179.2 L203.2 174.2"/>
+    <path class="accent" data-id="eye0" d="M203.5 163.6 L205.7 164.8"/>
+    <path class="accent" data-id="eye7" d="M210.5 166 L212.7 167.2"/>
+  </g>
+  <g data-key="half" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+    <path class="line" d="M160 200 L151.5 148 L208.9 168.4 L159.1 118.4 L199.7 134.7 Q236.8 167.4 274 200"/>
+    <circle class="pin" cx="151.5" cy="148" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="208.9" cy="168.4" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="159.1" cy="118.4" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="199.7" cy="134.7" r="2" fill="#e0457b" stroke="none"/>
+    <path class="accent" data-id="tooth0" d="M162.7 126.8 L167.5 122"/>
+    <path class="accent" data-id="tooth1" d="M175.3 139.5 L180.1 134.7"/>
+    <path class="accent" data-id="tooth2" d="M187.9 152.2 L192.7 147.4"/>
+    <path class="accent" data-id="tooth3" d="M200.5 164.8 L205.3 160"/>
+    <path class="accent" data-id="fang0" d="M157.2 153.6 L159.5 147.2"/>
+    <path class="accent" data-id="fang1" d="M179 161.4 L181.3 155"/>
+    <path class="accent" data-id="fang2" d="M200.9 169.2 L203.2 162.8"/>
+    <path class="accent" data-id="eye0" d="M223.5 161.6 L225.7 162.8"/>
+    <path class="accent" data-id="eye7" d="M230.5 164.1 L232.7 165.3"/>
+  </g>
+  <g data-key="open" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+    <path class="line" d="M160 200 L131.5 161 L211.3 134 L154.3 68 L268.3 128 Q274 158 274 200"/>
+    <circle class="pin" cx="131.5" cy="161" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="211.3" cy="134" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="154.3" cy="68" r="2" fill="#e0457b" stroke="none"/>
+    <circle class="pin" cx="268.3" cy="128" r="2" fill="#e0457b" stroke="none"/>
+    <path class="accent" data-id="tooth0" d="M158.6 78.1 L163.7 73.7"/>
+    <path class="accent" data-id="tooth1" d="M173 94.9 L178.2 90.4"/>
+    <path class="accent" data-id="tooth2" d="M187.4 111.6 L192.6 107.1"/>
+    <path class="accent" data-id="tooth3" d="M201.9 128.3 L207 123.9"/>
+    <path class="accent" data-id="fang0" d="M142.2 161 L140 154.5"/>
+    <path class="accent" data-id="fang1" d="M172.5 150.7 L170.3 144.3"/>
+    <path class="accent" data-id="fang2" d="M202.8 140.5 L200.6 134"/>
+    <path class="accent" data-id="eye0" d="M188.5 92 L190.7 93.2"/>
+    <path class="accent" data-id="eye7" d="M195.5 94.5 L197.7 95.7"/>
+  </g>
+</svg>
