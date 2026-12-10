@@ -78,16 +78,25 @@
     const A = rdp(loop.slice(0, far + 1), eps), B = rdp([...loop.slice(far), loop[0]], eps);
     return [...A.slice(0, -1), ...B.slice(0, -1)];
   }
-  function chaikin(loop, n) {
+  // Chaikin corner cutting that keeps sharp corners (beaks, tail forks, jaws) sharp
+  function chaikin(loop, n, cornerDeg = 55) {
+    const cosMax = Math.cos(cornerDeg * Math.PI / 180), N = loop.length;
+    loop = loop.map((p, i) => {
+      const a = loop[(i - 1 + N) % N], b = loop[(i + 1) % N];
+      const ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      const sharp = lu > 8 && lv > 8 && (ux * vx + uy * vy) / (lu * lv) < cosMax;
+      return sharp ? [p[0], p[1], 1] : [p[0], p[1]];
+    });
     for (let k = 0; k < n; k++) {
-      const out = [];
-      for (let i = 0; i < loop.length; i++) {
-        const p = loop[i], q = loop[(i + 1) % loop.length];
-        out.push([p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]);
+      const out = [], M = loop.length;
+      for (let i = 0; i < M; i++) {
+        const a = loop[(i - 1 + M) % M], p = loop[i], b = loop[(i + 1) % M];
+        if (p[2]) { out.push(p); continue; }
+        out.push([p[0] * 0.75 + a[0] * 0.25, p[1] * 0.75 + a[1] * 0.25], [p[0] * 0.75 + b[0] * 0.25, p[1] * 0.75 + b[1] * 0.25]);
       }
       loop = out;
     }
-    return loop;
+    return loop.map(p => [p[0], p[1]]);
   }
   // splice a closed loop into a path at their closest points: in along a slit, around, back out
   function bridge(path, loop) {

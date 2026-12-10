@@ -90,11 +90,10 @@ let image = null, result = null, svgText = '', t0 = performance.now();
 const DEMOS = {
   tree(c){
     c.fillStyle = '#111';
-    c.beginPath(); c.moveTo(168, 384); c.quadraticCurveTo(190, 372, 192, 330); c.lineTo(190, 238); c.lineTo(212, 238); c.lineTo(210, 330); c.quadraticCurveTo(212, 372, 238, 384); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(194, 270); c.lineTo(150, 224); c.lineTo(160, 216); c.lineTo(200, 256); c.fill();
-    for (const [x, y, r] of [[200, 168, 74], [136, 196, 50], [264, 196, 50], [160, 118, 52], [242, 116, 50], [202, 84, 46], [118, 150, 36], [286, 150, 36]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-    c.fillStyle = '#f4f1ea'; c.beginPath(); c.ellipse(226, 172, 13, 17, 0.2, 0, 7); c.fill(); // a knot hole: becomes a bridged loop
-    return { name: 'tree', role: 'obstacle', height: 95, mode: 'ground' };
+    c.beginPath(); c.moveTo(168, 384); c.quadraticCurveTo(190, 372, 192, 330); c.lineTo(190, 196); c.lineTo(212, 196); c.lineTo(210, 330); c.quadraticCurveTo(212, 372, 238, 384); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(193, 300); c.lineTo(116, 266); c.lineTo(122, 254); c.lineTo(194, 280); c.fill(); // a side branch
+    for (const [x, y, r] of [[200, 160, 72], [140, 190, 48], [262, 188, 50], [168, 104, 50], [236, 100, 52]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    return { name: 'tree', role: 'obstacle', height: 105, mode: 'ground' };
   },
   bird(c){
     c.fillStyle = '#111';
@@ -104,7 +103,7 @@ const DEMOS = {
     c.beginPath(); c.moveTo(280, 214); c.lineTo(348, 178); c.lineTo(334, 218); c.lineTo(352, 252); c.lineTo(278, 236); c.fill();
     c.beginPath(); c.moveTo(170, 208); c.quadraticCurveTo(210, 120, 286, 70); c.quadraticCurveTo(272, 150, 250, 214); c.fill();
     c.fillStyle = '#f4f1ea'; c.beginPath(); c.arc(112, 188, 6, 0, 7); c.fill(); // eye
-    return { name: 'bird', role: 'flyer', height: 40, mode: 'float' };
+    return { name: 'bird', role: 'flyer', height: 44, mode: 'float' };
   }
 };
 
@@ -199,7 +198,7 @@ const copy = async (text, btn, label) => {
 $('copy').onclick = () => svgText && copy(svgText, $('copy'), 'Copy SVG');
 $('copyJson').onclick = () => {
   const e = { name: $('name').value, file: $('name').value + '.svg', role: $('role').value, height: +$('height').value };
-  if (e.role === 'flyer') e.altitude = [150, 230];
+  if (e.role === 'flyer') e.altitude = [70, 86];
   copy(JSON.stringify(e), $('copyJson'), 'Copy entities.json entry');
 };
 new ResizeObserver(showSource).observe(src);

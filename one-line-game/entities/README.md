@@ -12,8 +12,8 @@ Keep the path's `id="line"`. You can edit the path in any vector editor.
 ## entities.json
 
 ```json
-{ "name": "tree", "file": "tree.svg", "role": "obstacle", "height": 120, "weight": 0.2 }
-{ "name": "bird", "file": "bird.svg", "role": "flyer", "height": 44, "altitude": [120, 145], "weight": 0.16 }
+{ "name": "tree", "file": "tree.svg", "role": "obstacle", "height": 105, "weight": 0.2 }
+{ "name": "bird", "file": "bird.svg", "role": "flyer", "height": 44, "altitude": [70, 86], "weight": 0.16 }
 ```
 
 - `height`: the size in the game. The walker's torso is 80.

@@ -175,7 +175,9 @@ async function loadEntities(){
         const q = lerp(pts[i - 1], pts[i], u), b = Math.round((q[0] - minX) / 2);
         prof[b] = Math.max(prof[b], q[1]);
       }
-      ENTS.push({ ...e, ground: true, pts, minX, maxX, end: pts[pts.length - 1][0], prof });
+      const end = pts[pts.length - 1][0], out = pts.filter(q => (q[0] < -2 || q[0] > end + 2) && q[1] > 2);
+      const cb = out.length ? Math.min(...out.map(q => q[1])) : 0; // where the trunk (the part standing in the line) ends
+      ENTS.push({ ...e, ground: true, pts, minX, maxX, end, prof, cb, top: Math.max(...prof) });
     } else {
       const s = e.height / (bot - top), mx = (left + right) / 2, my = (top + bot) / 2;
       const pts = resample(raw, 170).map(q => [(q[0] - mx) * s, (my - q[1]) * s]);
@@ -202,7 +204,7 @@ function make(type, x){ // x: where the thing starts on the ground
   if (type === 'shark'){ const H = rnd(56, 64 + 4 * lvl); return {type, x, H, L:H * 1.9, w:H * 1.9, swim:rnd(40, 90), ph:Math.floor(rnd(0, 12)), age:0}; }
   if (type === 'gap') return {type, x, w:rnd(50, 80 + 30 * lvl)};
   const E = ENTS.find(e => e.name === type);
-  if (E.ground){ const sc = rnd(0.86, 1.04); return {type:'thing', E, sc, x:x - E.minX * sc, w:E.maxX * sc, age:0}; }
+  if (E.ground){ const sc = rnd(0.88, 1.02); return {type:'thing', E, sc, x:x - E.minX * sc, w:E.maxX * sc, age:0}; }
   const al = E.altitude || [125, 150];
   return {type:'flyer', E, x:x + E.hw, w:E.hw, alt:rnd(al[0], al[1]), fly:rnd(25, 55), ph:rnd(0, 6), age:0};
 }
@@ -220,10 +222,16 @@ function spawn(){
   obs = obs.filter(o => o.x + o.w > dist - 120);
 }
 // a grounded thing grows out of the line as it comes on screen
+// first the trunk pinches up out of the line, then the rest unfolds from the trunk top
 function thingGeo(o){
-  const E = o.E, g = ease(Math.min(1, o.age / 0.8)), xc = E.end / 2;
-  const sq = 0.35 + 0.65 * g;
-  return { g, pts: E.pts.map(q => [o.x + (xc + (q[0] - xc) * sq) * o.sc, q[1] * g * o.sc]) };
+  const E = o.E, g = Math.min(1, o.age / 0.8), xc = E.end / 2, cb = E.cb;
+  const a = ease(Math.min(1, g / 0.45)), b = ease(Math.max(0, Math.min(1, (g - 0.3) / 0.7)));
+  const pts = E.pts.map(q => {
+    if (!cb) return [q[0], q[1] * a];
+    if (q[1] <= cb) return [q[0], q[1] * a];
+    return [xc + (q[0] - xc) * b, cb * a + (q[1] - cb) * b];
+  });
+  return { g, pts: pts.map(q => [o.x + q[0] * o.sc, q[1] * o.sc]) };
 }
 function thingH(o, X){
   const g = ease(Math.min(1, o.age / 0.8)), u = (X - o.x) / o.sc;
@@ -290,9 +298,9 @@ function update(dt){
     if (o.type === 'shark'){
       for (const dx of [-18, 0, 24]) if (py < sharkH(o, cx + dx) - 4){ o.x = Math.max(o.x, cx + 120); py = Math.max(0, py); return die('bite'); }
     } else if (o.type === 'thing'){
-      for (const dx of [-16, 0, 20]) if (py < thingH(o, cx + dx) - 4) return die('bump');
+      for (const dx of [-16, 0, 20, 30]) if (py < thingH(o, cx + dx) - 4) return die('bump');
     } else if (o.type === 'flyer'){
-      const y = o.alt, hw = o.E.hw * 0.7, hh = o.E.hh * 0.6;
+      const y = o.alt, hw = o.E.hw * 0.75, hh = o.E.hh * 0.7;
       if (o.x + hw > cx - 16 && o.x - hw < cx + 22 && y + hh > py + 4 && y - hh < py + HEROTOP - 6) return die('bird');
     }
   }
@@ -438,11 +446,20 @@ function drawWorld(){
           let i0 = 0, i1 = pts.length - 1; while (i0 < i1 && F.pts[i0][1] > -3) i0++; while (i1 > i0 && F.pts[i1][1] > -3) i1--;
           const body = pts.slice(Math.max(0, i0 - 1), i1 + 2), T = I.under, behind = T && (T.l + T.r) / 2 < cx;
           let upFrom = I.fa, downTo = I.fb;
-          if (behind){ ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); upFrom = Math.max(T.r + 3, I.fa); ctx.lineTo(sx(upFrom), sy(0)); }
-          else if (T) downTo = Math.min(I.fb, T.l - 3);
-          ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
+          // over a tree the legs of the line bend round its crown, never through it
+          const hT = T ? T.o.E.top * T.o.sc * T.G.g + 8 : 0;
+          if (behind){
+            ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); upFrom = Math.max(T.r + 6, I.fa); ctx.lineTo(sx(upFrom), sy(0));
+            ctx.bezierCurveTo(sx(upFrom + 4), sy(hT * 0.5), sx(upFrom), sy(hT), body[0][0], body[0][1]);
+          } else if (T){
+            downTo = Math.min(I.fb, T.l - 6);
+            ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
+          } else ctx.quadraticCurveTo(sx(upFrom) + 10 * k, sy(0), body[0][0], body[0][1]);
           trace(body);
-          if (T && !behind){ ctx.quadraticCurveTo(sx(downTo) - 10 * k, sy(0), sx(downTo), sy(0)); ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G); }
+          if (T && !behind){
+            ctx.bezierCurveTo(sx(downTo), sy(hT), sx(downTo - 4), sy(hT * 0.5), sx(downTo), sy(0));
+            ctx.lineTo(sx(T.a), sy(0)); thingPath(T.G);
+          }
           if (gR !== null) (T && !behind ? ctx.lineTo(sx(I.b), sy(wob(I.b))) : ctx.quadraticCurveTo(sx(I.b) - 10 * k, sy(0), sx(I.b), sy(wob(I.b))));
         } else {
           ctx.lineTo(pts[0][0], pts[0][1]); trace(pts);
