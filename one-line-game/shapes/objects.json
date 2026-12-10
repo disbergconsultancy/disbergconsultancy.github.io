@@ -1,13 +1,13 @@
 {
   "hero": { "name": "walker", "file": "walker.svg", "fps": 12, "air": "knee", "fallen": "settle" },
   "things": [
-    { "name": "shark", "file": "shark.svg", "role": "obstacle", "scale": [0.82, 0.98], "weight": 0.36, "enter": "rise", "swim": [40, 90], "fps": 6,
-      "sequence": [["closed", 4], ["half", 3], ["open", 2], ["half", 1], ["closed", 2]] },
     { "name": "cat", "file": "cat.svg", "role": "obstacle", "scale": [0.82, 0.92], "weight": 0.26, "enter": "rise", "fps": 4 },
-    { "name": "tree", "file": "tree.svg", "role": "obstacle", "height": 92, "scale": [0.88, 1.0], "weight": 0.2, "enter": "rise", "fps": 1.4 },
-    { "name": "hill", "file": "hill.svg", "role": "terrain", "height": 40, "scale": [0.85, 1.15], "weight": 0.14, "carries": ["flower", "flower", "tree"] },
-    { "name": "flower", "file": "flower.svg", "role": "decor", "height": 42, "scale": [0.8, 1.15], "weight": 0.12, "enter": "rise", "fps": 2 },
-    { "name": "bird", "file": "bird.svg", "role": "flyer", "height": 40, "altitude": [300, 325], "weight": 0.14, "fps": 9 },
+    { "name": "crocodile", "file": "crocodile.svg", "role": "obstacle", "scale": [0.82, 0.98], "weight": 0.32, "enter": "rise", "swim": [40, 90], "fps": 6,
+      "sequence": [["closed", 4], ["half", 3], ["open", 2], ["half", 1], ["closed", 2]] },
+    { "name": "cactus", "file": "cactus.svg", "role": "obstacle", "height": 72, "scale": [0.85, 1.0], "weight": 0.18, "enter": "rise", "fps": 1.4 },
+    { "name": "rock", "file": "rock.svg", "role": "obstacle", "height": 24, "scale": [0.75, 1.5], "weight": 0.22, "enter": "rise", "pair": 0.35 },
+    { "name": "hill", "file": "hill.svg", "role": "terrain", "height": 40, "scale": [0.85, 1.15], "weight": 0.14, "carries": ["flower", "flower", "cactus"] },
+    { "name": "flower", "file": "flower.svg", "role": "decor", "height": 42, "scale": [0.8, 1.15], "weight": 0.14, "enter": "rise", "fps": 2 },
     { "name": "gap", "role": "gap", "width": [50, 80], "weight": 0.2 }
   ]
 }

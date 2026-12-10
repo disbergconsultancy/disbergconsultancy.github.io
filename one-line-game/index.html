@@ -3,28 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>One Line</title>
-<meta name="claude:search" content="One Line is an endless walking game where the whole world is one continuous white line on black. The line bends up into a little walker, rolls into hills, grows trees and flowers, rises into snapping sharks, and pulls birds out of itself that fly at the walker. Tap or press Space to jump; hold for a higher jump. Includes Line Studio for drawing new things out of the line.">
+<title>One line, a cat and a crocodile</title>
+<meta name="claude:search" content="One line, a cat and a crocodile: an endless walking game where the whole world is one continuous line on black. The line bends up into a little walker, rolls into hills, grows flowers and cacti, lumps into rocks, arches into a cat and snaps into a crocodile. Keep going as far as you can; the line slowly changes colour as you get further. Tap or press Space to jump; hold for a higher jump.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: playful, wordless, a little grumpy - a late-90s line-drawn dance video.
-   IDEA: one thin light-grey line on black that bends up into the walker and the sharks.
+   IDEA: one thin line on black that bends up into the walker, a cat and a crocodile; it slowly takes on colour as you go.
    PICTURE: full-screen canvas; the walker scoots through a hand-drawn 4-pose cycle, redrawn on twos so the line boils.
    COLOUR and TYPE: black, line #e6e6e6, magenta #c2187a only on the button; Caveat + Inter.
-   LAYOUT: full-bleed canvas, score top-left, start/again card centred. */
+   LAYOUT: full-bleed canvas, no score on screen (progress is the colour), start/again card centred. */
 :root{color-scheme:light dark;--bg:#000;--ink:#c8c8c8;--ac:#c8c8c8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
-.hud{position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;font-family:Caveat,cursive}
-.score{font-size:40px;line-height:1;font-weight:700}
-.best{font-size:22px;opacity:.85}
 .go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .card{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
-.card h1{color:var(--ink);font:700 clamp(52px,12vw,84px)/1 Caveat,cursive;margin:0 0 8px}
+.card h1{color:var(--ink);font:700 clamp(40px,9vw,64px)/1.05 Caveat,cursive;margin:0 0 10px;text-wrap:balance}
 .card p{margin:0 auto 18px;max-width:34ch;font-size:16px}
 .go{font:700 28px Caveat,cursive;color:var(--ink);background:transparent;border:3px solid var(--ink);border-radius:40px;min-height:52px;padding:0 34px;cursor:pointer;transition:transform .15s}
 .go:hover{transform:scale(1.05)}
@@ -36,12 +33,9 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 </head>
 <body>
 <canvas id="c" aria-label="Game: a white line figure walking along a line"></canvas>
-<div class="hud">
-  <div><div class="score" id="score">0 m</div><div class="best" id="best"></div></div>
-</div>
 <div class="card" id="card">
-  <h1 id="title">One Line</h1>
-  <p id="msg">Walk the line as far as it goes. Everything here is drawn by one line: the walker, the hills, the trees, the cats, the sharks, even the birds it throws into the sky. Jump what bites, walk over the rest. Birds fly over: never jump into one.</p>
+  <h1 id="title">One line, a cat and a crocodile</h1>
+  <p id="msg">Keep going as far as you can. Everything here is one line: the walker, the hills, the flowers, the cacti, the rocks, the cat and the crocodile. Jump the gaps and whatever is in your way. The further you get, the more the line changes colour.</p>
   <button class="go" id="go" type="button">Start walking</button>
   <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · hold for a higher jump · <a href="studio.html" style="color:inherit">draw your own things</a></div>
 </div>
@@ -50,8 +44,7 @@ import { loadLibrary, createGame } from './game/game.js';
 const $ = id => document.getElementById(id);
 let best = 0;
 try { best = +localStorage.getItem('oneline-best') || 0; } catch (e) {}
-const showBest = () => { $('best').textContent = best ? 'best ' + best + ' m' : ''; };
-showBest();
+if (best) $('msg').textContent += ' Your best: ' + best + ' metres.';
 
 // things drawn in Line Studio and sent here with "Play with it"
 let custom = [];
@@ -61,13 +54,13 @@ $('go').disabled = true; $('go').textContent = 'Loading…';
 let game;
 loadLibrary('shapes/', custom).then(lib => {
   game = createGame({ canvas: $('c'), lib, on: {
-    score: m => { $('score').textContent = m + ' m'; },
+    ink: c => document.documentElement.style.setProperty('--ink', c),
     over: m => {
       if (m > best) { best = m; try { localStorage.setItem('oneline-best', best); } catch (e) {} }
       $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random() * 4)];
       $('msg').textContent = m + ' metres' + (m >= best && m > 0 ? ' — a new best.' : '. Best so far: ' + best + ' m.');
       $('go').textContent = 'Walk again'; $('keys').classList.add('hidden');
-      $('card').classList.remove('hidden'); showBest(); $('go').focus();
+      $('card').classList.remove('hidden'); $('go').focus();
     } } });
   if (location.hash === '#test') window.oneLine = game;
   if (custom.length) $('msg').textContent += ' Your own drawings are in the mix: ' + custom.map(c => c.name).join(', ') + '.';

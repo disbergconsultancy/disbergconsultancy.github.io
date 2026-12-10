@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" data-name="shark" data-ground="200" data-origin-x="160" data-unit="1" data-points="120">
-  <!-- One Line shape: a shark is the line rising into a wall with jaws. Keys: closed, half, open.
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" data-name="crocodile" data-ground="200" data-origin-x="160" data-unit="1" data-points="120">
+  <!-- One Line shape: the crocodile is the line rising into a wall with jaws. Keys: closed, half, open.
        Pins mark the jaw corners so the keys morph corner to corner. Accents are the teeth and the eye. -->
   <rect width="320" height="240" fill="#000"/>
   <line x1="0" y1="200" x2="320" y2="200" stroke="#444" stroke-width="1" stroke-dasharray="4 4"/>

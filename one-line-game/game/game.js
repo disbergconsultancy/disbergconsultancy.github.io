@@ -53,7 +53,7 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
       // right: room after a bird, so its pass overhead never coincides with something that needs a high jump
       return { id, def, kind: 'flyer', x: x + 30, alt: rnd(al[0], al[1]), fly: rnd(25, 55), ph: rnd(0, 6), stage: 'wait', st: 0, right: x + 70 + G.speed * 0.4, ...extra };
     }
-    const sc = rnd(...(def.scale || [1, 1])), e = def.shape.extent;
+    const sc = extra.sc ?? rnd(...(def.scale || [1, 1])), e = def.shape.extent;
     const o = { id, def, kind: 'thing', sc, x: x - e.x0 * sc, age: def.enter === 'rise' ? 0 : 99, ph: rnd(0, 12),
       swim: def.swim ? rnd(...def.swim) : 0, ...extra };
     o.right = o.x + e.x1 * sc;
@@ -72,8 +72,13 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
         const c = byName(def.carries[Math.floor(Math.random() * def.carries.length)]);
         if (c && c.shape) { const ch = make(c, 0); ch.x = o.x; ch.right = o.right; G.obs.push(ch); }
       }
+      let last = o;
+      if (def.pair && Math.random() < def.pair) { // a second, smaller one close behind: one jump clears both
+        const p = make(def, o.right + rnd(10, 26), { sc: rnd(0.7, 0.9) });
+        G.obs.push(p); last = p;
+      }
       const gapAfter = def.role === 'decor' ? rnd(80, 200) : G.speed * rnd(1.3, 2.1 - 0.45 * lvl) + 120;
-      G.nextAt = o.right + gapAfter;
+      G.nextAt = last.right + gapAfter;
     }
     G.obs = G.obs.filter(o => (o.kind === 'gap' ? o.b : o.kind === 'flyer' ? o.x + 80 : o.right) > G.dist - 150 && !(o.kind === 'ripple' && o.age > 0.7));
   }
@@ -204,15 +209,25 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     if (G.state === 'play' && !G.dead && demo && G.world.crossings().length) G.crossings++;
     if (G.state === 'play' && !G.dead) {
       const hit = G.world.hit('hero');
-      if (hit) { const o = G.obs.find(q => q.id === hit); die(o?.def?.name === 'shark' ? 'bite' : o?.kind === 'flyer' ? 'bird' : 'bump'); }
+      if (hit) { const o = G.obs.find(q => q.id === hit); die(o?.def?.name === 'crocodile' ? 'bite' : o?.kind === 'flyer' ? 'bird' : 'bump'); }
     }
   }
+
+  // ---- progress shows only as colour: the line starts grey and, the further you get, slowly takes on
+  // a tint that drifts round the colour wheel (amber, rose, violet, blue, green, ...). Subtle by design.
+  function inkAt(dist) {
+    const m = G.state === 'menu' ? 0 : dist / 40;
+    const sat = Math.min(32, m * 0.16), hue = (38 + m * 0.3) % 360;
+    return `hsl(${hue.toFixed(1)} ${sat.toFixed(1)}% 80%)`;
+  }
+  let lastInk = '';
 
   // ---- drawing ----
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = inkAt(G.dist); ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const ink = inkAt(G.dist); if (ink !== lastInk) { lastInk = ink; on.ink?.(ink); }
     const view = { sx: x => (x - G.dist) * k, sy: y => base - y * k };
     drawWorld(ctx, G.world, view, { t: G.t });
   }

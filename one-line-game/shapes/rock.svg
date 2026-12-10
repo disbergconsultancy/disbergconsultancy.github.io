@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" data-name="rock" data-ground="200" data-origin-x="160" data-unit="0.5" data-points="180">
+  <!-- One Line shape: a rock. The line lumps over it with a facet or two. One key: rocks do not move. -->
+  <rect width="320" height="240" fill="#000"/>
+  <line x1="0" y1="200" x2="320" y2="200" stroke="#444" stroke-width="1" stroke-dasharray="4 4"/>
+  <g data-key="still" fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+    <path class="line" d="M160.0 200.0 C160.7 197.0 161.7 188.0 164.0 182.0 C166.3 176.0 170.3 169.0 174.0 164.0 C177.7 159.0 184.0 154.0 186.0 152.0 C188.7 151.3 197.0 147.3 202.0 148.0 C207.0 148.7 212.0 151.7 216.0 156.0 C220.0 160.3 224.3 171.0 226.0 174.0 C226.7 176.7 229.0 185.7 230.0 190.0 C231.0 194.3 231.7 198.3 232.0 200.0"/>
+  </g>
+</svg>
