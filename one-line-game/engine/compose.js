@@ -37,7 +37,7 @@ export function compose({ x0, x1, gaps = [], items = [], wobble = () => 0, step 
     const f = p => { const X = i.x + p[0], u = b > a ? clamp((X - a) / (b - a), 0, 1) : 0; return [X, p[1] + lerp(ha, hb, u)]; };
     const world = i.pts.map(p => { const q = f(p); q[3] = p[2]; return q; });
     const acc = Object.entries(i.acc || {}).map(([k, pts]) => ({ id: i.id, name: k, pts: pts.map(f) }));
-    return { ...i, a, b, world, accWorld: acc, ...bbox(world) };
+    return { ...i, a, b, world, accWorld: acc, ...bbox([...world, ...acc.flatMap(x => x.pts)]) }; // accents count in the bounds (a cat's tail)
   };
   let rigid = items.filter(i => i.role === 'thing').map(place);
   const elastic = items.filter(i => i.role === 'elastic');
@@ -56,11 +56,13 @@ export function compose({ x0, x1, gaps = [], items = [], wobble = () => 0, step 
     const s = body[0], t = body[body.length - 1], mid = e.cx ?? (s[0] + t[0]) / 2, c = 8;
     let g1 = s[0] - (e.spread || 0), g2 = t[0] + (e.spread || 0);
     const B = blockers();
+    let p1 = false, p2 = false;
     for (let pass = 0; pass < 3; pass++) for (const b of B) {
       if (b.x1 + c <= g1 || b.x0 - c >= g2) continue;
-      if ((b.x0 + b.x1) / 2 < mid) g1 = Math.max(g1, b.x1 + c); else g2 = Math.min(g2, b.x0 - c);
+      if ((b.x0 + b.x1) / 2 < mid) { g1 = Math.max(g1, b.x1 + c); p1 = true; } else { g2 = Math.min(g2, b.x0 - c); p2 = true; }
     }
-    if (g1 > g2) g1 = g2 = (g1 + g2) / 2;
+    // pushed past each other: when only one side was pushed, the other follows it clear; when both were, meet halfway
+    if (g1 > g2) { if (p1 && !p2) g2 = g1; else if (p2 && !p1) g1 = g2; else g1 = g2 = (g1 + g2) / 2; }
     const near = B.filter(b => !b.gap);
     const hurdle = near.flatMap(b => [...segsOf(b.world), ...b.accWorld.flatMap(a => segsOf(a.pts))]);
     const G1 = [g1, hostY(g1) ?? 0], G2 = [g2, hostY(g2) ?? 0];
@@ -131,9 +133,10 @@ export function compose({ x0, x1, gaps = [], items = [], wobble = () => 0, step 
   return {
     strokes, runs: runs.map(r => r.pts), loose, loops, accents, conflicts, hostY, gaps,
     placed: [...rigid, ...placedElastic, ...terrain],
-    // the first other solid owner whose drawn line crosses this owner's line (tethers excluded)
+    // the first other solid owner whose drawn line crosses this owner's line. Its tethers count too:
+    // they are routed round everything when they can be, so a tether drawn through something is a hit.
     hit(id, ignore = []) {
-      const A = segs.get(id) || [];
+      const A = [...(segs.get(id) || []), ...(segs.get(id + ':t') || [])];
       for (const [o, B] of segs) if (o !== id && !o.startsWith(id + ':') && solid(o) && !ignore.includes(o.split(':')[0]) && segsCross(A, B)) return o.split(':')[0];
       return null;
     },

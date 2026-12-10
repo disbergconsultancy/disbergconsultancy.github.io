@@ -1,7 +1,7 @@
 # One Line: how it is built
 
-Everything on screen is **one line**. The walker, the hills, the trees, the sharks and the
-flowers are not drawn on the line: they *are* the line, bent into shape. Birds are pulled
+Everything on screen is **one line**. The walker, the hills, the trees, the cats, the sharks
+and the flowers are not drawn on the line: they *are* the line, bent into shape. Birds are pulled
 out of it before they fly. This document explains how the engine keeps that promise, and
 what the first prototype taught us.
 
@@ -34,7 +34,8 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 - **No two different things' lines ever cross.** Where that cannot be avoided, the thing
   yields (a flower lies down) or it is a collision (you hit it).
 - **What you see is what you hit.** Collisions are tested on the drawn line itself, accents
-  included (a shark's teeth, the walker's head). Tethers also keep a small clearance from them.
+  included (a shark's teeth, the walker's head, a cat's tail). Tethers also keep a small clearance
+  from them.
 
 ## The parts
 
@@ -58,8 +59,11 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 3. **Objects** are placed at their x and **sheared** onto the host, so a tree on a slope
    stands on the slope. Each one replaces the stretch of host between its two anchors.
 4. **Elastic objects** (the jumping walker, a bird leaving the line) are a body in the air
-   joined to the host by two **tethers**. The tethers land outside anything below and bend
-   over it, so the line goes round a tree instead of through it.
+   joined to the host by two **tethers**. The tethers land outside anything below (its
+   accents included: a cat's tail) and bend over it, so the line goes round a tree instead of
+   through it. When only one side is pushed clear, the other tether follows it. When no clear
+   route exists (a cat arching up under a walker that is coming down), the tether counts as
+   part of the walker: the crossing is a hit, never a line drawn through something.
 5. **Yielding objects** (flowers) flatten as anything else comes near and vanish into the
    line when it overlaps them, so nothing has to cross them.
 6. Every point carries its **owner**. `hit(id)` returns whatever crosses that owner's line;
