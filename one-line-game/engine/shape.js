@@ -63,7 +63,7 @@ function build(svg, opts) {
       const id = a.dataset.id || a.id; if (!id) return;
       acc[id] = { pts: sample(a, svg), collapse: a.dataset.collapse || 'point' };
     });
-    return { name: g.dataset.key || 'default', hold: +(g.dataset.hold || 1), line, pins, acc };
+    return { name: g.dataset.key || 'default', hold: +(g.dataset.hold || 1), morph: g.dataset.morph != null ? +g.dataset.morph : null, line, pins, acc };
   });
   const pinCount = raw[0].pins.length;
   raw.forEach(r => { if (r.pins.length !== pinCount) throw new Error('Every keyframe needs the same number of pins (' + r.name + ')'); });
@@ -99,7 +99,9 @@ function build(svg, opts) {
     if (!closed) { line[0][1] = 0; line[line.length - 1][1] = 0; }
     const acc = {};
     for (const [id, a] of Object.entries(r.acc)) acc[id] = resample(a.pts, accN[id]).map(U);
-    return { name: r.name, hold: r.hold, line, acc };
+    // accents lying flat on the ground in this key (a folded leg that is not there): they pop up late instead of growing as a thin lens
+    const flat = Object.fromEntries(Object.entries(acc).map(([id, a]) => [id, false]));
+    return { name: r.name, hold: r.hold, morph: r.morph, line, acc, flat };
   });
   // an accent missing from a keyframe collapses: onto the ground, or to a point
   for (const id of Object.keys(accN)) {
@@ -107,11 +109,15 @@ function build(svg, opts) {
     for (const k of keys) if (!k.acc[id]) {
       const c = [avg(src.acc[id].map(p => p[0])), avg(src.acc[id].map(p => p[1]))];
       k.acc[id] = src.acc[id].map(p => how === 'ground' ? [p[0], 0] : [c[0], c[1]]);
+      if (how === 'ground') k.flat[id] = true;
     }
   }
   return makeShape({ name: svg.dataset.name || opts.name || 'shape', closed, keys });
 }
 const avg = a => a.reduce((s, v) => s + v, 0) / (a.length || 1);
+
+// an accent that is flat on the ground at one end of a morph snaps up or down over a short stretch instead of passing through a thin sliver
+const popU = (A, B, id, u) => A.flat && B.flat && A.flat[id] !== B.flat[id] ? ease(clamp(A.flat[id] ? (u - 0.55) / 0.3 : (u - 0.15) / 0.3, 0, 1)) : u;
 
 export function makeShape({ name, closed, keys }) {
   const xs = keys.flatMap(k => k.line.map(p => p[0])), ys = keys.flatMap(k => k.line.map(p => p[1]));
@@ -124,7 +130,7 @@ export function makeShape({ name, closed, keys }) {
     mix(a, b, u) {
       const A = keys[index(a)], B = keys[index(b)];
       return { line: A.line.map((p, i) => [lerp(p[0], B.line[i][0], u), lerp(p[1], B.line[i][1], u), p[2] || B.line[i][2]]),
-        acc: Object.fromEntries(Object.keys(A.acc).map(id => [id, A.acc[id].map((p, i) => [lerp(p[0], B.acc[id][i][0], u), lerp(p[1], B.acc[id][i][1], u)])])) };
+        acc: Object.fromEntries(Object.keys(A.acc).map(id => { const v = popU(A, B, id, u); return [id, A.acc[id].map((p, i) => [lerp(p[0], B.acc[id][i][0], v), lerp(p[1], B.acc[id][i][1], v)])]; })) };
     },
     // a sequence: [["stand", 2], ["lean", 1], ...] (holds in frames); defaults to the keys' own holds
     sequence(seq) { return (seq || keys.map(k => [k.name, k.hold])).map(([n, h]) => [index(n), h]); },
@@ -132,7 +138,8 @@ export function makeShape({ name, closed, keys }) {
     play(seq, frames) {
       const S = shape.sequence(seq), tot = S.reduce((s, x) => s + x[1], 0), f = ((frames % tot) + tot) % tot;
       let i = 0, s0 = 0; while (s0 + S[i][1] <= f) { s0 += S[i][1]; i++; }
-      const [k, hold] = S[i], nk = S[(i + 1) % S.length][0], win = Math.min(1, hold * 0.6);
+      // a key morphs into the next over the last 60% of its hold (at most one frame); a key with data-morph="1" is a pass-through drawing and morphs over its whole hold
+      const [k, hold] = S[i], nk = S[(i + 1) % S.length][0], win = keys[k].morph != null ? hold * keys[k].morph : Math.min(1, hold * 0.6);
       return shape.mix(k, nk, ease(clamp((f - (s0 + hold - win)) / win, 0, 1)));
     }
   };

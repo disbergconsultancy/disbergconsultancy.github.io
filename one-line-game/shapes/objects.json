@@ -1,5 +1,5 @@
 {
-  "hero": { "name": "walker", "file": "walker.svg", "fps": 10, "air": "knee", "fallen": "settle" },
+  "hero": { "name": "walker", "file": "walker.svg", "fps": 12, "air": "knee", "fallen": "settle" },
   "things": [
     { "name": "shark", "file": "shark.svg", "role": "obstacle", "scale": [0.82, 0.98], "weight": 0.36, "enter": "rise", "swim": [40, 90], "fps": 6,
       "sequence": [["closed", 4], ["half", 3], ["open", 2], ["half", 1], ["closed", 2]] },
