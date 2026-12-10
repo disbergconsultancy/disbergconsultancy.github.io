@@ -89,7 +89,7 @@ function drawBoard() {
   else { bx.moveTo(0, GY); bx.lineTo(BW, GY); if (k.length) { bx.moveTo(k[0][0], GY - k[0][1]); path(bx, P(k)); } }
   bx.stroke();
   if (raw) { bx.strokeStyle = '#f0b35a'; bx.lineWidth = 1.5; bx.beginPath(); path(bx, P(raw)); bx.stroke(); }
-  bx.fillStyle = '#666'; bx.font = '12px Inter, sans-serif';
+  bx.fillStyle = '#666'; bx.font = '600 20px Caveat, cursive';
   bx.fillText(keys.length > 1 ? 'Keyframe ' + (cur + 1) + ' of ' + keys.length + (cur > 0 ? ' · dashed: the one before' : '') : (k.length ? '' : (closed() ? 'Draw a closed shape in the air' : 'Start on the line, draw your thing, come back down to the line')), 12, BH - 12);
 }
 function renderKeys() {

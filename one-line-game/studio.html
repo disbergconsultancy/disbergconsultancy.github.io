@@ -4,55 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Line Studio</title>
-<meta name="claude:search" content="Line Studio is where new things for the One Line game are made. Draw a shape straight out of the ground line next to a life-size ghost of the walker, or trace a silhouette image, add keyframes, and watch the real game engine splice it into the line while the walker meets it. Checks show whether it stays one line, never crosses, and can be cleared. Play with it in the game or download the SVG.">
+<meta name="claude:search" content="Line Studio: draw new things out of the line for One line, a cat and a crocodile. Draw a shape straight out of the ground line next to a life-size ghost of the walker, or trace a silhouette, add keyframes, and watch the real game splice it into the line while the walker meets it. Play with it in the game or download the SVG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a workbench for the line, plain and direct.
    IDEA: you draw on the same line the game is made of; the game itself is the preview.
-   COLOUR and TYPE: black, line #c8c8c8, Caveat headings, Inter body; green/amber only on check marks. */
+   COLOUR and TYPE: black, line #c8c8c8, everything in Caveat (handwritten, like the game); green/amber only on check marks. */
 :root{color-scheme:dark;--ink:#c8c8c8;--dim:#8a8a8a;--edge:#333;--ok:#7bd88f;--warn:#f0b35a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#000;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+body{margin:0;background:#000;color:var(--ink);font:600 20px/1.35 Caveat,cursive}
 header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:18px 24px 6px}
 h1{font:700 40px/1 Caveat,cursive;margin:0}
-header p{margin:0;color:var(--dim);max-width:70ch}
+header a{font-size:22px}
 a{color:var(--ink)}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 24px 24px}
 @media (max-width:900px){main{grid-template-columns:1fr}}
 .panel{border:1px solid var(--edge);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
-.panel h2{font:600 13px Inter,sans-serif;margin:0;padding:8px 12px;color:var(--dim);border-bottom:1px solid var(--edge);display:flex;justify-content:space-between;gap:8px}
+.panel h2{font:700 21px/1.2 Caveat,cursive;margin:0;padding:8px 12px;color:var(--dim);border-bottom:1px solid var(--edge);display:flex;justify-content:space-between;gap:8px}
 canvas{display:block;width:100%;touch-action:none}
 #board{aspect-ratio:8/5;cursor:crosshair}
 #preview{aspect-ratio:8/5}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--edge)}
-button,.btn{font:600 14px Inter,sans-serif;color:var(--ink);background:#000;border:2px solid var(--ink);border-radius:22px;min-height:40px;padding:0 14px;cursor:pointer}
+button,.btn{font:700 20px Caveat,cursive;color:var(--ink);background:#000;border:2px solid var(--ink);border-radius:22px;min-height:40px;padding:0 14px;cursor:pointer}
 button.on{background:var(--ink);color:#000}
 button:disabled{opacity:.4;cursor:not-allowed}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
-label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
-input[type=text],select,input[type=number]{font:15px Inter,sans-serif;color:var(--ink);background:#111;border:1px solid #444;border-radius:8px;min-height:38px;padding:0 10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:18px;color:var(--dim)}
+input[type=text],select,input[type=number]{font:600 20px Caveat,cursive;color:var(--ink);background:#111;border:1px solid #444;border-radius:8px;min-height:38px;padding:0 10px}
 .keys{display:flex;gap:6px;flex-wrap:wrap}
 .keys button{min-height:34px;padding:0 10px;border-width:1.5px}
 .checks{list-style:none;margin:0;padding:10px 12px;display:grid;gap:6px}
 .checks li{display:flex;gap:8px}
 .checks .m{width:1.4em;text-align:center;font-weight:700}
 .ok .m{color:var(--ok)} .warn .m{color:var(--warn)} .wait .m{color:var(--dim)}
-.hint{color:var(--dim);font-size:13px;padding:0 12px 10px;margin:0}
+.hint{color:var(--dim);font-size:18px;padding:0 12px 10px;margin:0}
 .grow{flex:1}
 </style>
 </head>
 <body>
 <header>
   <h1>Line Studio</h1>
-  <p>Draw a thing out of the line: start on the ground, draw, come back down. The grey walker shows the size. Or trace a silhouette. The right side is the real game using it. <a href="index.html">Back to One Line</a></p>
+  <a href="index.html">back to the game</a>
 </header>
 <main>
   <section class="panel" aria-label="Drawing board">
     <h2><span>Drawing board</span><span id="boardNote">Draw with the mouse, pen or finger</span></h2>
     <canvas id="board" width="1280" height="800" aria-label="Drawing board: draw a stroke from the ground line"></canvas>
     <div class="row">
-      <span style="color:var(--dim);font-size:13px">Keyframes</span>
+      <span style="color:var(--dim)">Keyframes</span>
       <div class="keys" id="keys"></div>
       <button type="button" id="addKey" title="Add a keyframe to animate it">+ keyframe</button>
       <button type="button" id="delKey">Remove</button>
@@ -80,7 +80,7 @@ input[type=text],select,input[type=number]{font:15px Inter,sans-serif;color:var(
       <label>Keyframes per second<input type="number" id="fps" value="2" min="0.5" max="12" step="0.5"></label>
     </div>
     <div class="row">
-      <button type="button" id="play">Play with it in One Line</button>
+      <button type="button" id="play">Play with it</button>
       <button type="button" id="download">Download SVG</button>
       <button type="button" id="copy">Copy objects.json entry</button>
     </div>
