@@ -9,9 +9,10 @@ This document explains how the engine keeps that promise, and what the first pro
 Keep going as far as you can. Jump the gaps, the rocks (sometimes two close together: one
 jump clears both), the cacti, the cat (arched it needs a held jump, flat a tap) and the
 crocodile (snapping jaws). Hills, with flowers or a cactus on them, are walked over; flowers
-lie down as you pass. There is no score on screen: **progress is colour**. The line starts
-grey and, the further you get, slowly takes on a tint that drifts round the colour wheel
-(`inkAt()` in `game/game.js`). The distance is shown only on the card at the end.
+lie down as you pass. There is no score on screen: **progress is colour**. The line stays
+grey; the background starts black and, the further you get, slowly fills with a deep tint
+that swings between teal, blue, violet and plum, kept dark so the line always reads
+(`bgAt()` in `game/game.js`). The distance is shown only on the card at the end.
 
 ## Lessons from the prototype
 

@@ -213,21 +213,22 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     }
   }
 
-  // ---- progress shows only as colour: the line starts grey and, the further you get, slowly takes on
-  // a tint that drifts round the colour wheel (amber, rose, violet, blue, green, ...). Subtle by design.
-  function inkAt(dist) {
+  // ---- progress shows only as colour: the line stays grey and the background, black at the start,
+  // slowly fills with a deep tint that swings between teal, blue, violet and plum (yellows go muddy this dark).
+  // It stays dark enough for the line to read. Subtle by design.
+  function bgAt(dist) {
     const m = G.state === 'menu' ? 0 : dist / 40;
-    const sat = Math.min(32, m * 0.16), hue = (38 + m * 0.3) % 360;
-    return `hsl(${hue.toFixed(1)} ${sat.toFixed(1)}% 80%)`;
+    const light = Math.min(13, m * 0.05), sat = Math.min(45, m * 0.3), hue = 260 - 70 * Math.cos(m * Math.PI / 400);
+    return `hsl(${hue.toFixed(1)} ${sat.toFixed(1)}% ${light.toFixed(1)}%)`;
   }
-  let lastInk = '';
+  let lastBg = '';
 
   // ---- drawing ----
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = inkAt(G.dist); ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const ink = inkAt(G.dist); if (ink !== lastInk) { lastInk = ink; on.ink?.(ink); }
+    const bg = bgAt(G.dist); if (bg !== lastBg) { lastBg = bg; on.bg?.(bg); }
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const view = { sx: x => (x - G.dist) * k, sy: y => base - y * k };
     drawWorld(ctx, G.world, view, { t: G.t });
   }

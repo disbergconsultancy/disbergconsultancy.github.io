@@ -55,7 +55,7 @@ $('go').disabled = true; $('go').textContent = 'Loading…';
 let game;
 loadLibrary('shapes/', custom).then(lib => {
   game = createGame({ canvas: $('c'), lib, on: {
-    ink: c => document.documentElement.style.setProperty('--ink', c),
+    bg: c => document.documentElement.style.setProperty('--bg', c),
     over: m => {
       if (m > best) { best = m; try { localStorage.setItem('oneline-best', best); } catch (e) {} }
       $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random() * 4)];
