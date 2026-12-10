@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Line: item mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--ink:#c8c8c8;--dim:#8a8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:28px 20px 60px}
+h1{font:700 clamp(40px,7vw,64px)/1 Caveat,cursive;margin:0 0 6px}
+.lede{max-width:70ch;margin:0 0 28px;color:var(--ink)}
+.item{border-top:1px solid #2a2a2a;padding:22px 0 8px}
+.head{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:4px}
+.head h2{font:700 34px/1 Caveat,cursive;margin:0}
+.tag{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.tag.pick{color:#e8e8e8;border:1px solid #e8e8e8;border-radius:10px;padding:0 7px}
+.what{margin:0 0 12px;max-width:80ch}
+.note{margin:-4px 0 12px;max-width:80ch;color:var(--dim);font-size:14px}
+.frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0}
+canvas{width:100%;aspect-ratio:420/270;display:block;background:#000;border:1px solid #1d1d1d;border-radius:6px}
+figcaption{font-size:13.5px;color:var(--ink);margin-top:6px}
+figcaption b{font-family:Caveat,cursive;font-size:19px;margin-right:4px}
+@media (max-width:760px){.frames{grid-template-columns:1fr}}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+  <h1>Things to draw out of the line</h1>
+  <p class="lede">Mockups of eight new items, three moments each, drawn by the game's own engine: every frame is the real composer, so each one is genuinely one line with the walker in it. Nothing here is playable yet; it is for choosing. The three I would build first are marked.</p>
+  <div id="items"></div>
+  <p class="note" id="err"></p>
+</main>
+<script type="module">
+import { loadShape } from './engine/shape.js';
+import { compose } from './engine/compose.js';
+import { drawWorld, path } from './engine/draw.js';
+import { chaikin, cubic } from './engine/geom.js';
+
+const hero = await loadShape('shapes/walker.svg');
+const W = 420, Hc = 270, BASE = 236;
+
+// ---- little drawing helpers (local units, y up, every outline starts and ends on the ground) ----
+const smooth = (pts, n = 3, deg = 50) => chaikin(pts, n, { cornerDeg: deg, minEdge: 3 });
+const arc = (cx, cy, rx, ry, a0, a1, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+const off = (pts, dx, dy = 0) => pts.map(p => [p[0] + dx, p[1] + dy, p[2]]);
+const sc = (pts, sx, sy = sx) => pts.map(p => [p[0] * sx, p[1] * sy, p[2]]);
+const scA = (o, sx, sy = sx) => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, sc(a, sx, sy)]));
+// dense polyline, so the renderer keeps square corners square
+const dense = (pts, step = 1.5) => { const out = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let j = 0; j < n; j++) out.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 0]); } out.push([...pts[pts.length - 1].slice(0, 2), 0]); return out; };
+
+// the walker as the game builds it: grounded on y = base, or in the air at py
+function walker(pose, X, { base = 0, py = null, extraAcc = {} } = {}) {
+  const P = typeof pose === 'string' ? hero.key(pose) : pose;
+  const air = py !== null, y0 = air ? py : base;
+  const body = P.line.map(p => [X + p[0], y0 + p[1], p[2]]);
+  const acc = {};
+  for (const [id, a] of Object.entries(P.acc)) {
+    if (id === 'dome' && (air || Math.max(...a.map(p => p[1])) < 1.5)) continue;
+    acc[id] = a.map(p => [X + p[0], y0 + p[1]]);
+  }
+  Object.assign(acc, extraAcc);
+  return { id: 'hero', role: 'elastic', grounded: !air, body, acc, spread: air ? (py - base) * 0.35 : 0, cx: X };
+}
+const headTop = (pose, X, y0) => { const P = hero.key(pose), a = P.acc.antenna; const t = a.reduce((m, p) => p[1] > m[1] ? p : m, a[0]); return [X + t[0], y0 + t[1]]; };
+
+// ---- the shapes ----
+const CAT0 = {
+  arched: smooth([[0, 0], [1, 17], [-5, 19], [-10, 26], [-9, 34], [-6, 43], [-2, 37], [3, 38], [6, 45], [8, 35], [11, 30], [18, 40], [30, 48], [42, 44], [50, 32], [51, 18], [53, 0]]),
+  flat: smooth([[-6, 0], [-8, 5], [-13, 7], [-17, 11], [-16, 17], [-13, 22], [-9, 17], [-4, 18], [-1, 23], [1, 15], [6, 12], [24, 15], [44, 13], [56, 9], [60, 0]]),
+  tailUp: [[51, 26], [58, 34], [60, 46], [56, 54], [52, 50]], tailFlat: [[60, 4], [72, 6], [82, 4], [88, 8]],
+  eyeUp: [[-5, 31], [-5, 29]], eyeFlat: [[-10, 13], [-10, 11]]
+};
+const CAT = { arched: sc(CAT0.arched, 1.5), flat: sc(CAT0.flat, 1.5), tailUp: sc(CAT0.tailUp, 1.5), tailFlat: sc(CAT0.tailFlat, 1.5), eyeUp: sc(CAT0.eyeUp, 1.5), eyeFlat: sc(CAT0.eyeFlat, 1.5) };
+const snakeAt = (len = 190, amp = 15, phase = 0) => {
+  const pts = [[0, 0], [1, 12], [7, 21], [17, 23], [26, 17], [31, 8]];
+  for (let x = 33; x <= len; x += 3) { const u = (x - 31) / (len - 31); pts.push([x, Math.max(0, amp * (1 - 0.7 * u) * Math.abs(Math.sin((x - 31) / 34 * Math.PI + phase)))]); }
+  pts.push([len + 4, 0]);
+  return smooth(pts, 2, 70);
+};
+const SNAKE_ACC = (dx, dy = 0) => ({ eye: [[11 + dx, 17 + dy], [11 + dx, 14 + dy]], tongue: [[-2 + dx, 9 + dy], [-10 + dx, 8 + dy], [-15 + dx, 12 + dy], [-10 + dx, 8 + dy], [-15 + dx, 4 + dy]] });
+const ROCK_S = sc(smooth([[0, 0], [3, 9], [9, 15], [17, 14], [23, 7], [26, 0]], 3, 40), 1.5);
+const ROCK_T = sc(smooth([[0, 0], [5, 22], [10, 34], [19, 39], [27, 31], [31, 15], [33, 0]], 3, 40), 1.7);
+const gate = h => { // picket gate; h = 1 standing, 0 lying flat in the line
+  const s = v => v * h, pts = [[0, 0], [0, s(44)], [3, s(48)], [6, s(44)], [6, s(12)]];
+  for (let i = 1; i <= 4; i++) { const x = i * 13; pts.push([x, s(12)], [x, s(36)], [x + 3, s(41)], [x + 6, s(36)], [x + 6, s(12)]); }
+  pts.push([58, 0]);
+  return dense(sc(pts, 1.25));
+};
+const stairs = dense([[0, 0], [0, 20], [36, 20], [36, 40], [72, 40], [72, 60], [232, 60], [232, 40], [268, 40], [268, 20], [304, 20], [304, 0]]);
+const cloud = (cx, cy) => { const pts = []; for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, top = Math.sin(a) > 0; const r = 1 + (top ? 0.18 * Math.abs(Math.sin(a * 3.5)) : 0.02 * Math.sin(a * 9)); pts.push([cx + 46 * r * Math.cos(a), cy + 17 * r * Math.sin(a) * (top ? 1.15 : 0.7), 0]); } return pts; };
+const rain = (cx, cy, n, t, stopY = -1e9) => { const out = {}; for (let i = 0; i < n; i++) { const x = cx - 36 + i * (72 / (n - 1)), y = cy - 16 - ((i * 37 + t) % 80); if (y < 4) continue; if (y - 9 < stopY) { if (y > stopY + 2) out['r' + i] = [[x, y], [x - 1, stopY + 2]]; continue; } out['r' + i] = [[x, y], [x - 2, y - 9]]; } return out; };
+const sag = (x, a, b, d = 16) => x <= a || x >= b ? 0 : -d * Math.sin(Math.PI * (x - a) / (b - a));
+const umbrellaShut = smooth([[0, 0], [0, 4], [-6, 6], [-7, 12], [-3, 14], [-2, 8], [0, 7], [0, 28], [-5, 32], [0, 52], [1, 60], [2, 52], [7, 32], [3, 28], [3, 0]], 2, 40);
+function umbrellaOn(top, open = 1) { // sits on the antenna tip
+  const [x, y] = top, r = 34 * open, h = 18 * open, cy = y + 10;
+  const canopy = [...arc(x, cy, r, h, Math.PI, 0, 18)];
+  const scal = []; for (let i = 0; i <= 6; i++) { const u = i / 6; scal.push([x - r + 2 * r * u, cy - (i % 2 ? 4 * open : 0)]); }
+  return { canopy: [...canopy, ...scal.reverse()], shaft: [[x, y], [x, cy + h + 4], [x + 2, cy + h + 7]] };
+}
+
+// ---- the eight items: three frames each ----
+const ITEMS = [
+  { name: 'Cat', tag: 'obstacle', pick: true,
+    what: 'Rises out of the line and keeps arching its back up and stretching flat again. Jump while it is flat; a mistimed jump comes down on the arch. A slower, more readable cousin of the shark: a good early obstacle.',
+    frames: [
+      { cap: 'Back up: too tall, wait for it.', items: () => [walker('lean', 110), { id: 'cat', role: 'thing', x: 290, pts: CAT.arched, acc: { tail: CAT.tailUp, eye: CAT.eyeUp } }] },
+      { cap: 'It stretches flat: now is the moment.', items: () => [walker('knee', 140, { py: 40 }), { id: 'cat', role: 'thing', x: 285, pts: CAT.flat, acc: { tail: CAT.tailFlat, eye: CAT.eyeFlat } }] },
+      { cap: 'Over it, before the back comes up again.', items: () => [walker('knee', 262, { py: 72 }), { id: 'cat', role: 'thing', x: 240, pts: CAT.flat, acc: { tail: CAT.tailFlat, eye: CAT.eyeFlat } }] }
+    ] },
+  { name: 'Rope bridge', tag: 'gap, timing',
+    what: 'The line sags into a rope bridge over a gap. Walking across is safe, but the middle plank drops away on a timer: hurry over or wait for it to come back. A new verb: patience instead of jumping.',
+    frames: (() => { const A = 150, B = 330, posts = { p1: [[A - 4, 0], [A - 4, 30], [A - 1, 33]], p2: [[B + 4, 0], [B + 4, 30], [B + 1, 33]] };
+      const planks = () => ({});
+      const deck = (a, b, f = 0) => { const pts = []; for (let x = a; x <= b; x += 6) pts.push([x - a, sag(x, A, B), 0]); return pts; };
+      return [
+        { cap: 'Safe to walk: the deck is part of the line.', items: () => [walker('reach', 90), { id: 'bridge', role: 'terrain', x: A, pts: deck(A, B) }, { id: 'posts', role: 'loop', pts: [[A, 0, 0]], acc: { ...posts, ...planks(false) } }] },
+        { cap: 'On the bridge, it gives under the walker.', items: () => [walker('stand', 214, { base: sag(214, A, B) }), { id: 'bridge', role: 'terrain', x: A, pts: deck(A, B) }, { id: 'posts', role: 'loop', pts: [[A, 0, 0]], acc: { ...posts, ...planks(false) } }] },
+        { cap: 'The middle plank falls: wait, or jump the hole.', gaps: [{ a: 226, b: 258 }], items: () => [walker('lean', 120), { id: 'bL', role: 'terrain', x: A, pts: deck(A, 226) }, { id: 'bR', role: 'terrain', x: 258, pts: deck(258, B) }, { id: 'posts', role: 'loop', pts: [[A, 0, 0]], acc: { ...posts, ...planks(true), fall: [[233, -44], [251, -48]] } }] }
+      ]; })() },
+  { name: 'Snake', tag: 'obstacle',
+    what: 'A long, low wave that travels along the ground towards you. It is long, so a tap jump lands on it: hold for the big jump and clear the whole snake.',
+    frames: [
+      { cap: 'It comes towards you, rippling.', items: () => [walker('stand', 80), { id: 'snake', role: 'thing', x: 200, pts: snakeAt(), acc: SNAKE_ACC(200) }] },
+      { cap: 'Held jump: the whole length passes under.', items: () => [walker('knee', 245, { py: 112 }), { id: 'snake', role: 'thing', x: 176, pts: snakeAt(190, 15, 1.2), acc: SNAKE_ACC(176) }] },
+      { cap: 'A tap is too short: you come down on its back.', items: () => [walker('knee', 210, { py: 30 }), { id: 'snake', role: 'thing', x: 120, pts: snakeAt(190, 15, 2.1), acc: SNAKE_ACC(120) }] }
+    ] },
+  { name: 'Two-step rocks', tag: 'rhythm',
+    what: 'A small rock and then a tall one, close together: a tap jump, then a held one. Nothing new to draw; it is a new rhythm from the same line.',
+    frames: [
+      { cap: 'Small, then tall.', items: () => [walker('stand', 90), { id: 'r1', role: 'thing', x: 195, pts: ROCK_S }, { id: 'r2', role: 'thing', x: 300, pts: ROCK_T }] },
+      { cap: 'Tap over the small one…', items: () => [walker('knee', 212, { py: 44 }), { id: 'r1', role: 'thing', x: 195, pts: ROCK_S }, { id: 'r2', role: 'thing', x: 300, pts: ROCK_T }] },
+      { cap: '…land, and hold over the tall one.', items: () => [walker('knee', 326, { py: 96 }), { id: 'r1', role: 'thing', x: 195, pts: ROCK_S }, { id: 'r2', role: 'thing', x: 300, pts: ROCK_T }] }
+    ] },
+  { name: 'Gate', tag: 'timing (replaces the door)', pick: true,
+    what: 'A picket gate rises out of the line and swings shut, then lies down flat again: open, it is just the line and you walk over it; shut, you jump it. Shut and open on a beat, so you can read it coming.',
+    note: 'Why not a door: the walker cannot go through a doorway and stay one line (there is no line under a door to stand on, so it would have to cross the frame). A gate that lies down into the line has the same timing without breaking the rule.',
+    frames: [
+      { cap: 'Shut: jump it, or wait.', items: () => [walker('lean', 110), { id: 'gate', role: 'thing', x: 260, pts: gate(1) }] },
+      { cap: 'Swinging open: it folds down into the line.', items: () => [walker('reach', 150), { id: 'gate', role: 'thing', x: 260, pts: gate(0.45) }] },
+      { cap: 'Open: walk straight over.', items: () => [walker('stand', 350), { id: 'gate', role: 'thing', x: 225, pts: gate(0.05) }] }
+    ] },
+  { name: 'Stairs', tag: 'terrain',
+    what: 'The ground steps up and back down. Not dangerous on its own, but everything on it sits higher or lower, so the jump you need changes. Terrain that carries other things, like the hill.',
+    frames: [
+      { cap: 'The line climbs in steps.', items: () => [walker('stand', 60), { id: 'stairs', role: 'terrain', x: 120, pts: stairs }] },
+      { cap: 'On top, a rock ahead: everything sits higher.', items: () => [walker('stand', 245, { base: 60 }), { id: 'stairs', role: 'terrain', x: 120, pts: stairs }, { id: 'r', role: 'thing', x: 305, pts: ROCK_S }] },
+      { cap: 'Jump from the top: you fall further and land later.', items: () => [walker('knee', 300, { base: 40, py: 92 }), { id: 'stairs', role: 'terrain', x: 40, pts: stairs }, { id: 'r', role: 'thing', x: 225, pts: ROCK_S }] }
+    ] },
+  { name: 'Rain cloud', tag: 'sky', pick: true,
+    what: 'A loop pulled up out of the line like the bird, but it drifts slowly and lets go of short dashes of line. Being under it when they land is a hit. The only other reason to look up.',
+    frames: [
+      { cap: 'It rises out of the line like the bird…', items: () => [walker('stand', 80), { id: 'cloud', role: 'loop', pts: cloud(280, 150) }] },
+      { cap: '…and starts to rain ahead of you.', items: () => [walker('lean', 120), { id: 'cloud', role: 'loop', pts: cloud(270, 150), acc: rain(270, 150, 8, 10) }] },
+      { cap: 'Caught under it: that is a hit.', items: () => [walker('reach', 260), { id: 'cloud', role: 'loop', pts: cloud(262, 200), acc: rain(262, 200, 8, 46) }] }
+    ] },
+  { name: 'Umbrella', tag: 'pickup (pairs with the cloud)',
+    what: 'The first thing that helps you. A closed umbrella stands in the line; walk into it and it opens on the walker\'s antenna. For a while the rain just bounces off. Then it folds away.',
+    note: 'Why on the antenna: the walker has no arms, and a planted parasol would put a pole across the walker\'s line. Worn on the antenna it is a small extra stroke, like the head.',
+    frames: [
+      { cap: 'A closed umbrella grows out of the line.', items: () => [walker('lean', 110), { id: 'umb', role: 'thing', x: 250, pts: umbrellaShut }] },
+      { cap: 'Walk into it: it opens on the antenna.', items: () => { const t = headTop('reach', 220, 0); return [walker('reach', 220, { extraAcc: umbrellaOn(t, 0.7) })]; } },
+      { cap: 'Rain bounces off. In a while it folds away.', items: () => { const t = headTop('stand', 250, 0), u = umbrellaOn(t, 1), top = t[1] + 10 + 18; return [walker('stand', 250, { extraAcc: { ...u, s1: [[214, top - 12], [210, top - 7]], s2: [[286, top - 12], [290, top - 7]] } }), { id: 'cloud', role: 'loop', pts: cloud(250, 210), acc: rain(250, 210, 8, 30, top + 6) }]; } }
+    ] }
+];
+
+// ---- render ----
+const root = document.getElementById('items');
+for (const it of ITEMS) {
+  const sec = document.createElement('section'); sec.className = 'item';
+  sec.innerHTML = `<div class="head"><h2>${it.name}</h2><span class="tag">${it.tag}</span>${it.pick ? '<span class="tag pick">build first</span>' : ''}</div><p class="what">${it.what}</p>${it.note ? `<p class="note">${it.note}</p>` : ''}<div class="frames"></div>`;
+  root.appendChild(sec);
+  it.frames.forEach((fr, i) => {
+    const fig = document.createElement('figure'), cv = document.createElement('canvas');
+    fig.appendChild(cv); fig.insertAdjacentHTML('beforeend', `<figcaption><b>${i + 1}</b>${fr.cap}</figcaption>`);
+    sec.querySelector('.frames').appendChild(fig);
+    const dpr = Math.max(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = Hc * dpr;
+    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', it.name + ', frame ' + (i + 1) + ': ' + fr.cap);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = 2.4; ctx.lineCap = ctx.lineJoin = 'round';
+    try {
+      const world = compose({ x0: -20, x1: W + 20, gaps: fr.gaps || [], items: fr.items(), wobble: x => 0.3 * Math.sin(x * 0.05) });
+      drawWorld(ctx, world, { sx: x => x, sy: y => BASE - y }, { t: i * 0.7, amount: 0.6 });
+      if (world.conflicts) console.warn(it.name, i + 1, 'conflicts', world.conflicts);
+      const xs = world.crossings(); if (xs.length) console.warn(it.name, i + 1, 'crossings', xs);
+    } catch (e) { console.error(it.name, e); document.getElementById('err').textContent += it.name + ': ' + e.message + ' '; }
+  });
+}
+window.done = true;
+</script>
+</body>
+</html>
