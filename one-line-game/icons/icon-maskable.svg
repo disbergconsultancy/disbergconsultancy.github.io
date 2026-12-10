@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -192 960 960">
+  <!-- One line, a cat and a crocodile: app icon. The walker's "stand" pose from shapes/walker.svg on the ground line. -->
+  <rect x="-1000" y="-1000" width="3000" height="3000" fill="#001219"/>
+  <g fill="none" stroke="#c8c8c8" stroke-linecap="round" stroke-linejoin="round" stroke-width="15">
+    <path d="M-1000 575 H372 M514 575 H2000"/>
+    <g transform="translate(102 0)">
+    <path class="line" d="M270 575 Q292 570 300 547 L300 547 Q262 525 233.5 518.5 Q205 512 178 506 L178 506 Q172 522 161 526 Q150 530 134 529 Q118 528 112.5 516.5 Q107 505 112.5 487.5 Q118 470 134 430 Q150 390 190 262 L190 262 L246 265 Q256 330 265.5 375 Q275 420 320 512 L320 512 Q365 515 378.5 520 Q392 525 397 538.5 Q402 552 412 575 L412 575"/>
+    <ellipse class="accent" data-id="head" cx="222" cy="138" rx="125" ry="85" transform="rotate(-2.3 222 138)"/>
+    <path class="accent" data-id="antenna" d="M285 58 Q300 30 325 8"/>
+    <path class="accent" data-id="eye" d="M315 140 L317 165"/>
+    
+    
+  </g>
+  </g>
+</svg>

@@ -147,3 +147,14 @@ node one-line-game/tests/check.cjs 120     # seconds of random play
 
 It fails if any frame has more strokes than gaps allow, an object that could not be spliced
 in, or two different things' lines crossing.
+
+## Home-screen app
+
+The game installs as a home-screen web app ("Add to Home Screen" in Safari):
+`manifest.webmanifest`, the icon in `icons/` (the walker's stand pose on the ground line,
+`icon.svg` rendered to PNGs; `icon-maskable.svg` has extra margin), iOS meta tags and safe-area
+padding in `index.html`, and `sw.js`, which caches every file the game needs so it plays offline.
+`sw.js` serves from the cache and refreshes in the background, so an update shows up on the
+next launch; add new game files to its `FILES` list and bump `VERSION` when the file list changes.
+Caveat is bundled in `fonts/` (SIL Open Font License, `fonts/OFL.txt`) instead of loading from
+Google, so nothing comes from another site.

@@ -2,25 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="One line">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>One line, a cat and a crocodile</title>
 <meta name="claude:search" content="One line, a cat and a crocodile: an endless walking game where the whole world is one continuous line on black. The line bends up into a little walker, rolls into hills, grows flowers and cacti, lumps into rocks, arches into a cat and snaps into a crocodile. Keep going as far as you can; the line slowly changes colour as you get further. Tap or press Space to jump; hold for a higher jump.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* VOICE: playful, wordless, a little grumpy - a late-90s line-drawn dance video.
    IDEA: one thin line on black that bends up into the walker, a cat and a crocodile; it slowly takes on colour as you go.
    PICTURE: full-screen canvas; the walker scoots through a hand-drawn 4-pose cycle, redrawn on twos so the line boils.
-   COLOUR and TYPE: black, line #e6e6e6, magenta #c2187a only on the button; Caveat + Inter.
+   COLOUR and TYPE: black, line #e6e6e6, magenta #c2187a only on the button; Caveat (bundled in fonts/).
    LAYOUT: full-bleed canvas, no score on screen (progress is the colour), start/again card centred. */
 :root{color-scheme:light dark;--bg:#000;--ink:#c8c8c8;--ac:#c8c8c8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .go:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.card{position:fixed;left:50%;top:max(14px,calc(34% - 150px));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
+.card{position:fixed;left:50%;top:max(calc(14px + env(safe-area-inset-top)),calc(34% - 150px));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
 .card h1{color:var(--ink);font:700 clamp(40px,9vw,64px)/1.05 Caveat,cursive;margin:0 0 10px;text-wrap:balance}
 .card p{margin:0 auto 16px;max-width:34ch;font:600 26px/1.2 Caveat,cursive;opacity:.9}
 .card p:empty{display:none}
@@ -83,6 +90,8 @@ addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'KeyW'].includes(e.cod
 $('c').addEventListener('pointerdown', () => { if (game?.G.state === 'play') game.press(); });
 const up = () => game?.release();
 $('c').addEventListener('pointerup', up); $('c').addEventListener('pointercancel', up);
+// works offline once added to the home screen (skipped where service workers are not allowed)
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>

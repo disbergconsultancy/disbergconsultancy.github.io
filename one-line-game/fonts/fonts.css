@@ -1,0 +1,3 @@
+/* Caveat (SIL Open Font License 1.1, see OFL.txt), bundled so the game works offline as a home-screen app.
+   One variable font file covers both weights. */
+@font-face{font-family:Caveat;font-style:normal;font-weight:400 700;font-display:swap;src:url(caveat-latin.woff2) format('woff2')}
