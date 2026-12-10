@@ -2,7 +2,7 @@
 // this file only decides where things are, which pose they hold, and who walks into what.
 import { loadShape, parseShape, risePose, blendPose, scalePose } from '../engine/shape.js';
 import { compose } from '../engine/compose.js';
-import { drawWorld } from '../engine/draw.js';
+import { drawWorld, drift, path } from '../engine/draw.js';
 import { clamp, ease, lerp } from '../engine/geom.js';
 
 export async function loadLibrary(base = 'shapes/', extra = []) {
@@ -223,12 +223,33 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
       if (hd) { const c = hd.pts.reduce((s, p) => [s[0] + p[0] / hd.pts.length, s[1] + p[1] / hd.pts.length], [0, 0]); bubble(view.sx(c[0]) + 110 * k, view.sy(c[1]) + 10 * k); }
     }
   }
+  // the speech balloon is one line too: from the tip of its tail, one way runs up the tail and round the
+  // outline, the other runs up the other side of the tail and swoops inside into the scribble. On a fall the
+  // pen draws it out of the tip, both ways at once.
+  function balloon() {
+    const E = th => [58 * Math.cos(th), 32 * Math.sin(th)], deg = Math.PI / 180;
+    const tip = [-40, 54], aL = Math.acos(-22 / 58), aR = Math.acos(-8 / 58);
+    const A = [[...tip, 1]];
+    for (let i = 0, n = 64; i <= n; i++) { const p = E(aL + (2 * Math.PI - (aL - aR)) * i / n); A.push([p[0], p[1], i === 0 ? 1 : 0]); }
+    const B = [[...tip, 1], [...E(aR), 1]];
+    const sc = []; let x0 = -40, y0 = 0;
+    G.scribble.forEach(([dy, h], i) => { const x = -40 + i * 10.5, c1 = [x + 2.6, -15 * h], c2 = [x + 7.9, 13 * h + dy * 5], e = [x + 10.5, dy * 3];
+      for (let j = 1; j <= 6; j++) { const t = j / 6, u = 1 - t; sc.push([u*u*u*x0 + 3*u*u*t*c1[0] + 3*u*t*t*c2[0] + t*t*t*e[0], u*u*u*y0 + 3*u*u*t*c1[1] + 3*u*t*t*c2[1] + t*t*t*e[1], 0]); }
+      x0 = e[0]; y0 = e[1]; });
+    const end = sc[sc.length - 1], r = B[1];
+    for (let j = 1; j < 10; j++) { const t = j / 10, u = 1 - t; B.push([u*u*r[0] + 2*u*t*14 + t*t*end[0], u*u*r[1] + 2*u*t*18 + t*t*end[1], 0]); }
+    sc.reverse().forEach(p => B.push(p)); B.push([-40, 0, 0]);
+    return [A, B];
+  }
   function bubble(x, y) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    const s = Math.min(1, G.deadT * 6); ctx.scale(s, s);
-    ctx.beginPath(); ctx.ellipse(0, 0, 58, 32, 0, 0, Math.PI * 2); ctx.moveTo(-22, 28); ctx.lineTo(-38, 50); ctx.lineTo(-8, 31); ctx.stroke();
-    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-40, 0);
-    G.scribble.forEach(([dy, h], i) => { const x0 = -40 + i * 12; ctx.bezierCurveTo(x0 + 3, -16 * h, x0 + 9, 16 * h + dy * 6, x0 + 12, dy * 3); });
+    const u = ease(clamp(G.deadT * 3, 0, 1));
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineWidth = 2.7;
+    ctx.beginPath();
+    for (const S of balloon()) {
+      const n = Math.max(2, Math.round(S.length * u)), P = drift(S.slice(0, n).map(p => [p[0], p[1], 'balloon', p[2]]), G.t, 0.9, () => false);
+      P[0] = [S[0][0], S[0][1], 'balloon', 1];
+      path(ctx, P);
+    }
     ctx.stroke(); ctx.restore();
   }
 
