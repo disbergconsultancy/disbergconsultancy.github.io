@@ -5,8 +5,8 @@
       "sequence": [["closed", 4], ["half", 3], ["open", 2], ["half", 1], ["closed", 2]] },
     { "name": "tree", "file": "tree.svg", "role": "obstacle", "height": 92, "scale": [0.88, 1.0], "weight": 0.2, "enter": "rise", "fps": 1.4 },
     { "name": "hill", "file": "hill.svg", "role": "terrain", "height": 40, "scale": [0.85, 1.15], "weight": 0.14, "carries": ["flower", "flower", "tree"] },
-    { "name": "flower", "file": "flower.svg", "role": "decor", "height": 26, "scale": [0.8, 1.15], "weight": 0.12, "enter": "rise", "fps": 2 },
-    { "name": "bird", "file": "bird.svg", "role": "flyer", "height": 40, "altitude": [250, 275], "weight": 0.14, "fps": 9 },
+    { "name": "flower", "file": "flower.svg", "role": "decor", "height": 42, "scale": [0.8, 1.15], "weight": 0.12, "enter": "rise", "fps": 2 },
+    { "name": "bird", "file": "bird.svg", "role": "flyer", "height": 40, "altitude": [300, 325], "weight": 0.14, "fps": 9 },
     { "name": "gap", "role": "gap", "width": [50, 80], "weight": 0.2 }
   ]
 }

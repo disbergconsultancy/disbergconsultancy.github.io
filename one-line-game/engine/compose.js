@@ -160,6 +160,8 @@ function route(G, P, dir, near, hurdle) {
     const Y = Math.max(P[1], top + 6 * k);
     tries.push(cubic(G, [G[0] - dir * 2, lerp(G[1], Y, 0.75)], [lerp(G[0], P[0], 0.5), Y + 4], P, 20));
   }
+  const clear = c => { for (const p of c.slice(2, -2)) for (const [q] of hurdle) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 4) return false; return true; };
+  for (const c of tries) if (!segsCross(segsOf(c), hurdle) && clear(c)) return c;
   for (const c of tries) if (!segsCross(segsOf(c), hurdle)) return c;
   return tries[tries.length - 1];
 }

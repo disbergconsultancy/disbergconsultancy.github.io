@@ -28,6 +28,7 @@ canvas{display:block;width:100%;touch-action:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--edge)}
 button,.btn{font:600 14px Inter,sans-serif;color:var(--ink);background:#000;border:2px solid var(--ink);border-radius:22px;min-height:40px;padding:0 14px;cursor:pointer}
 button.on{background:var(--ink);color:#000}
+button:disabled{opacity:.4;cursor:not-allowed}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
 input[type=text],select,input[type=number]{font:15px Inter,sans-serif;color:var(--ink);background:#111;border:1px solid #444;border-radius:8px;min-height:38px;padding:0 10px}

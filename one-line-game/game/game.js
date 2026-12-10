@@ -36,7 +36,7 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     obs: [], nextAt: 0, ids: 0, world: null, hostY: x => wobble(x),
     py: 0, vy: 0, grounded: true, held: false, lag: 0, mix: 0, dead: null, deadT: 0, scribble: [],
     jumpAt: 55, // demo mode jumps by itself this far before a hazard
-    cleared: 0, deaths: 0, crossings: 0
+    cleared: 0, deaths: 0, crossings: 0, met: 0
   };
   const FX = () => W / k * 0.26, cx = () => G.dist + FX();
 
@@ -49,8 +49,9 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     const id = def.name + (G.ids++);
     if (def.role === 'gap') { const w = rnd(...(def.width || [50, 80])); return { id, def, kind: 'gap', a: x, b: x + w, right: x + w }; }
     if (def.role === 'flyer') {
-      const al = def.altitude || [70, 86];
-      return { id, def, kind: 'flyer', x: x + 30, alt: rnd(al[0], al[1]), fly: rnd(25, 55), ph: rnd(0, 6), stage: 'wait', st: 0, right: x + 70, ...extra };
+      const al = def.altitude || [300, 325];
+      // right: room after a bird, so its pass overhead never coincides with something that needs a high jump
+      return { id, def, kind: 'flyer', x: x + 30, alt: rnd(al[0], al[1]), fly: rnd(25, 55), ph: rnd(0, 6), stage: 'wait', st: 0, right: x + 70 + G.speed * 0.4, ...extra };
     }
     const sc = rnd(...(def.scale || [1, 1])), e = def.shape.extent;
     const o = { id, def, kind: 'thing', sc, x: x - e.x0 * sc, age: def.enter === 'rise' ? 0 : 99, ph: rnd(0, 12),
@@ -112,7 +113,7 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
       if (o.kind === 'flyer') flyer(o, dt, edge);
     }
     const X = cx(), g = G.hostY(X);
-    for (const o of G.obs) if (!o.counted && o.kind !== 'ripple' && o.def?.role !== 'decor' && o.def?.role !== 'terrain' && (o.kind === 'gap' ? o.b : o.kind === 'flyer' ? o.x + 40 : o.right) < X - 50) { o.counted = true; G.cleared++; }
+    for (const o of G.obs) if (!o.counted && o.kind !== 'ripple' && (o.kind === 'gap' ? o.b : o.kind === 'flyer' ? o.x + 40 : o.right) < X - 50) { o.counted = true; G.met++; if (o.def?.role !== 'decor' && o.def?.role !== 'terrain') G.cleared++; }
     if (!G.grounded) {
       G.vy -= (G.held && G.vy > 0 ? 1600 : 2700) * dt;
       G.py += G.vy * dt;
@@ -121,7 +122,7 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     else G.py = g;
     G.lag += (clamp(G.vy * 0.008, -7, 5) - G.lag) * Math.min(1, dt * 12);
     if (G.py < (g ?? 0) - 6 && (g !== null || G.py < -14)) die('fall');
-    if ((demo || G.auto) && G.grounded && !G.dead) { const a = ahead(); if (a > 0 && a < G.jumpAt) { G.held = true; jump(); setTimeout(() => { G.held = false; }, 450); } }
+    if ((demo || G.auto) && G.grounded && !G.dead && !G.obs.some(o => o.kind === 'flyer' && o.stage === 'fly' && o.x > X - 90 && o.x < X + 260)) { const a = ahead(); if (a > 0 && a < G.jumpAt) { G.held = true; jump(); setTimeout(() => { G.held = false; }, 450); } }
   }
   // a bird is pulled out of the line, snaps free and flies at the walker
   function flyer(o, dt, edge) {
@@ -176,7 +177,8 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
       const S = o.def.shape;
       if (o.kind === 'flyer') {
         if (o.stage === 'wait') continue;
-        const P = S.play(null, G.t * (o.def.fps || 9) + o.ph), b = P.line[0];
+        o.beat = (o.beat || 0) + (Math.abs(o.x - cx()) < 140 ? 2.2 : 1) * (o.def.fps || 9) / 60; // beats faster right overhead
+        const P = S.play(null, o.beat + o.ph), b = P.line[0];
         if (o.stage === 'rise') {
           const rel = { line: P.line.map(p => [p[0] - b[0], p[1] - b[1], p[2]]), acc: {} };
           out.push({ id: o.id, role: 'thing', x: o.x, pts: risePose(rel, o.st / 0.45, S.extent.y1 - S.extent.y0).line });

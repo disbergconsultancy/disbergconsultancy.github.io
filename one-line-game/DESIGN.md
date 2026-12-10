@@ -31,7 +31,8 @@ It looked right in the screenshots that were checked, and wrong in the ones that
   an eye) are the only other strokes.
 - **No two different things' lines ever cross.** Where that cannot be avoided, the thing
   yields (a flower lies down) or it is a collision (you hit it).
-- **What you see is what you hit.** Collisions are tested on the drawn line itself.
+- **What you see is what you hit.** Collisions are tested on the drawn line itself, accents
+  included (a shark's teeth, the walker's head). Tethers also keep a small clearance from them.
 
 ## The parts
 
@@ -100,7 +101,9 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 
 A jumping walker is joined to the ground by the line on both sides, which encloses the space
 under him. Anything that passed under him would have to cross the line. So in this world
-nothing can: birds fly above head height, and jumping into one ends the walk.
+nothing can: birds fly at 300-325, above head height and above a short jump (head about 225),
+but within reach of a held jump (head about 300). Jumping into one ends the walk. The spawner
+leaves room after each bird, so its pass never coincides with something that needs a high jump.
 
 ## Making a new thing
 

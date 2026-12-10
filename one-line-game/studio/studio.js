@@ -31,9 +31,28 @@ function finish(pts, closed, cornerDeg = 75) {
   r = [[r[0][0] - 14, 0], ...r, [r[r.length - 1][0] + 14, 0]]; // room for the line to curve in and out
   r = chaikin(r, 3, { cornerDeg });
   r[0][1] = 0; r[r.length - 1][1] = 0;
+  if ($('role').value === 'terrain') r = walkable(r);
   return r.map(p => [p[0], p[1]]);
 }
 const closed = () => $('role').value === 'flyer';
+// Terrain must be walkable: keep the top edge of the drawing and turn steep walls into ramps.
+function walkable(r) {
+  const x0 = r[0][0], x1 = r[r.length - 1][0], step = 2, h = [];
+  for (let x = x0; x <= x1; x += step) {
+    let y = 0;
+    for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) y = Math.max(y, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); }
+    h.push(y);
+  }
+  const m = 0.55 * step; // the steepest slope the walker can take
+  for (let i = 1; i < h.length; i++) h[i] = Math.min(h[i], h[i - 1] + m);
+  for (let i = h.length - 2; i >= 0; i--) h[i] = Math.min(h[i], h[i + 1] + m);
+  let pts = h.map((y, i) => [x0 + i * step, y]);
+  const pad = Math.max(...h) / 0.55 * 0.5; // ease the feet out a little further
+  pts = [[x0 - pad, 0], ...pts, [x1 + pad, 0]];
+  pts = chaikin(rdp(pts, 0.6), 3, { cornerDeg: 179 });
+  pts[0][1] = 0; pts[pts.length - 1][1] = 0;
+  return pts.map(p => [p[0], p[1]]);
+}
 
 // ---------- the board ----------
 function toBoard(e) {
@@ -115,7 +134,7 @@ function restart() {
   if (!x) { game = null; checks(null); return; }
   let def;
   try { def = { ...x.e, shape: parseShape(x.svg) }; } catch (err) { $('hint').textContent = 'Could not read the drawing: ' + err.message; return; }
-  const pool = [def, ...(x.e.role === 'flyer' ? [lib.defs.find(d => d.name === 'shark')] : [])];
+  const pool = [def];
   game = createGame({ canvas, lib: { ...lib, defs: [...lib.defs.filter(d => d.name !== def.name), ...pool.filter(Boolean)] }, demo: true, only: pool.filter(Boolean).map(d => d.name) });
   game.G.state = 'play';
   stats = { start: performance.now() };
@@ -123,17 +142,22 @@ function restart() {
 }
 function checks(def) {
   const li = (cls, mark, text) => `<li class="${cls}"><span class="m">${mark}</span><span>${text}</span></li>`;
-  if (!def || !game) { $('checks').innerHTML = li('wait', '·', 'Draw something on the board to see it in the game.'); $('stats').textContent = ''; return; }
-  const G = game.G, role = def.role, n = def.shape.keys.length, tries = G.cleared + G.deaths;
+  if (!def || !game) { for (const id of ['play', 'download', 'copy']) $(id).disabled = true; $('checks').innerHTML = li('wait', '·', 'Draw something on the board to see it in the game.'); $('stats').textContent = ''; return; }
+  const G = game.G, role = def.role, n = def.shape.keys.length, tries = G.cleared + G.deaths, met = G.met + G.deaths;
   const out = [li('ok', '✓', closed() ? 'One closed loop, pulled out of the line before it flies' : 'One stroke, ground to ground: it is spliced into the line'),
     li('ok', '✓', n > 1 ? n + ' keyframes, morphing in a loop' : 'One keyframe (add more to animate it)')];
-  out.push(G.crossings ? li('warn', '!', 'The walker\'s line crossed it in ' + G.crossings + ' frames.') : li(tries ? 'ok' : 'wait', tries ? '✓' : '·', 'No lines crossing' + (tries ? '' : ' (watching…)')));
+  out.push(G.crossings ? li('warn', '!', 'The walker\'s line crossed it in ' + G.crossings + ' frames.') : li(met ? 'ok' : 'wait', met ? '✓' : '·', 'No lines crossing' + (met ? '' : ' (watching…)')));
   if (role === 'obstacle' || role === 'flyer') {
     const rate = tries ? G.deaths / tries : 0;
     out.push(tries < 3 ? li('wait', '·', 'Watching the walker try it…') : rate < 0.34 ? li('ok', '✓', `Clearable: the walker got past ${G.cleared} of ${tries}`)
       : li('warn', '!', `Hard: the walker got past only ${G.cleared} of ${tries}. ${role === 'flyer' ? 'Flyers fly high; jumping into one ends the walk.' : 'Make it lower or narrower.'}`));
   } else out.push(G.deaths ? li('warn', '!', 'The walker fell ' + G.deaths + ' times on it') : li('ok', '✓', role === 'terrain' ? 'The walker walks over it' : 'It lies down as the walker passes'));
   $('checks').innerHTML = out.join('');
+  const ready = met > 0 && !G.crossings;
+  for (const id of ['play', 'download', 'copy']) $(id).disabled = !ready;
+  if (!ready && !G.crossings) $('hint').textContent = 'Export unlocks once the walker has met it and no lines crossed.';
+  else if (G.crossings) $('hint').textContent = 'Lines crossed: redraw it so the walker can pass without touching it.';
+  else if ($('hint').textContent.startsWith('Export unlocks')) $('hint').textContent = '';
   $('stats').textContent = tries ? `${G.cleared} passed · ${G.deaths} fell` : '';
 }
 setInterval(() => { if (game) { const x = entry(); if (x) checks({ role: x.e.role, shape: { keys: keys.filter(k => k.length > 1) } }); } }, 600);
