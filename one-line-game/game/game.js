@@ -34,14 +34,14 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
   const G = {
     state: demo ? 'play' : 'menu', dist: 0, speed: 260, t: 0, animT: 0, frozen: false,
     obs: [], nextAt: 0, ids: 0, world: null, hostY: x => wobble(x),
-    py: 0, vy: 0, grounded: true, held: false, lag: 0, mix: 0, dead: null, deadT: 0, flatT: 0,
+    py: 0, vy: 0, grounded: true, held: false, lag: 0, mix: 0, dead: null, deadT: 0,
     jumpAt: 55, // demo mode jumps by itself this far before a hazard
     cleared: 0, deaths: 0, crossings: 0, met: 0
   };
   const FX = () => W / k * 0.26, cx = () => G.dist + FX();
 
   function reset() {
-    Object.assign(G, { dist: 0, speed: 260, t: 0, obs: [], nextAt: W / k + 160, py: 0, vy: 0, grounded: true, lag: 0, mix: 0, dead: null, deadT: 0, flatT: 0 });
+    Object.assign(G, { dist: 0, speed: 260, t: 0, obs: [], nextAt: W / k + 160, py: 0, vy: 0, grounded: true, lag: 0, mix: 0, dead: null, deadT: 0 });
   }
 
   // ---- spawning, all from shapes/objects.json ----
@@ -85,28 +85,24 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
   }
   function die(kind) {
     if (G.dead) return;
-    G.dead = kind; G.deadT = 0; G.flatT = 0; on.sound?.('die');
+    G.dead = kind; G.deadT = 0; on.sound?.('die');
   }
 
   // ---- one step of the world ----
   function update(dt) {
-    G.t += dt;
-    if (!G.frozen) G.animT += dt * (G.state === 'menu' ? 1 : G.speed / 240);
-    G.mix += ((!G.grounded || G.dead ? 1 : 0) - G.mix) * Math.min(1, dt * 16);
-    if (G.state === 'menu') { G.dist += 70 * dt; return; }
+    // a failure stops everything on the spot: the last frame holds, then the card comes up
     if (G.dead) {
       G.deadT += dt;
-      if (G.dead === 'fall') { G.vy -= 1900 * dt; G.py += G.vy * dt; }
-      else if (!G.grounded) { // hit in the air: drop back onto the line first
-        G.vy = Math.min(G.vy, 0) - 2700 * dt; G.py += G.vy * dt;
-        const g = G.hostY(cx()) ?? 0; if (G.py <= g) { G.py = g; G.vy = 0; G.grounded = true; }
-      } else G.flatT += dt; // then flatline: the walker goes back into the line
-      if ((G.dead === 'fall' ? G.deadT > 1.1 : G.flatT > 0.9) && G.state === 'play') {
+      if (G.deadT > 0.7 && G.state === 'play') {
         if (demo) { G.deaths++; const keep = G.dist; reset(); G.dist = keep; G.nextAt = keep + W / k + 160; }
         else { G.state = 'over'; on.over?.(Math.floor(G.dist / 40)); }
       }
       return;
     }
+    G.t += dt;
+    if (!G.frozen) G.animT += dt * (G.state === 'menu' ? 1 : G.speed / 240);
+    G.mix += ((!G.grounded ? 1 : 0) - G.mix) * Math.min(1, dt * 16);
+    if (G.state === 'menu') { G.dist += 70 * dt; return; }
     G.speed = Math.min(540, 260 + G.dist / 40 * 0.15);
     G.dist += G.speed * dt; spawn();
     const edge = G.dist + W / k;
@@ -148,28 +144,18 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
   // ---- building the line for this frame ----
   function heroItem() {
     let P = hero.play(null, G.animT * HM.fps);
-    if (G.mix > 0.001) P = blendPose(P, hero.mix(G.dead ? HM.fallen : HM.air, G.dead ? HM.fallen : HM.air, 0), G.mix);
+    if (G.mix > 0.001) P = blendPose(P, hero.mix(HM.air, HM.air, 0), G.mix);
     const X = cx(), hy = x => G.hostY(x) ?? G.py;
-    // flatline: on a fall the whole figure squashes down until it is just the line again
-    const f = G.dead && G.dead !== 'fall' ? 1 - ease(clamp(G.flatT / 0.5, 0, 1)) : 1;
-    if (f < 1) P = { line: P.line.map(p => [p[0], p[1] * f, p[2]]), acc: P.acc, neckF: f };
     const body = G.grounded && !G.dead || (G.dead && G.dead !== 'fall' && G.grounded)
       ? P.line.map(p => [X + p[0], lerp(hy(X + p[0]), G.py, clamp(p[1] / 12, 0, 1)) + p[1], p[2]])
       : P.line.map(p => [X + p[0], G.py + p[1], p[2]]);
     const headUp = -G.lag;
-    // the head shrinks back into the neck as the body flattens
-    const neckPts = P.line.filter((p, i) => p[2] && i > 0 && i < P.line.length - 1), neck = neckPts.length ? [X + neckPts.reduce((t, p) => t + p[0], 0) / neckPts.length, G.py + neckPts.reduce((t, p) => t + p[1], 0) / neckPts.length] : null;
     const acc = {};
     for (const [id, a] of Object.entries(P.acc)) {
       const isHead = id !== 'dome';
       if (!isHead && (!G.grounded || Math.max(...a.map(p => p[1])) < 1.5)) continue; // a fold lying flat is just the ground
       let pts = isHead ? a.map(p => [X + p[0], G.py + p[1] + headUp])
         : a.map(p => [X + p[0], (G.grounded ? lerp(hy(X + p[0]), G.py, clamp(p[1] / 12, 0, 1)) : G.py) + p[1]]);
-      if (isHead && f < 1 && neck) {
-        if (f < 0.08) continue;
-        const n0 = [neck[0], G.py + (neck[1] - G.py) / Math.max(f, 1e-3)]; // where the neck was before squashing
-        pts = pts.map(p => [neck[0] + (p[0] - n0[0]) * f, neck[1] + (p[1] - n0[1]) * f]);
-      }
       acc[id] = pts;
     }
     const lift = Math.max(0, G.py - (G.hostY(X) ?? 0));

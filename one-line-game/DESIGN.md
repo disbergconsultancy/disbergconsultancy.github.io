@@ -29,9 +29,8 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 - Every object is a stroke that **starts and ends on the line** (ground shapes) or a **closed
   loop** that was pulled out of the line (flyers). Small accents (the walker's head, teeth,
   an eye) are the only other strokes.
-- Dying is a flatline: the walker squashes down until it is just the line again, its head
-  shrinking back into the neck (hit in the air, it drops onto the line first). No floating
-  head, no speech balloon: less is more.
+- A failure stops the animation on the spot: the last frame holds (no wobble, no pose change),
+  then the card comes up. No floating head, no speech balloon: less is more.
 - **No two different things' lines ever cross.** Where that cannot be avoided, the thing
   yields (a flower lies down) or it is a collision (you hit it).
 - **What you see is what you hit.** Collisions are tested on the drawn line itself, accents
