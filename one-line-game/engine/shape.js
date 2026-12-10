@@ -92,7 +92,8 @@ function build(svg, opts) {
     const line = [];
     P[k].forEach((pc, i) => {
       const seg = resample(r.line.slice(pc.a, pc.b + 1), counts[i] + 1);
-      (i ? seg.slice(1) : seg).forEach((q, j) => { const w = U(q); w[2] = (j === seg.length - 1 && i < P[k].length - 1) ? 1 : 0; line.push(w); });
+      const part = i ? seg.slice(1) : seg;
+      part.forEach((q, j) => { const w = U(q); w[2] = (j === part.length - 1 && i < P[k].length - 1) ? 1 : 0; line.push(w); });
     });
     line[0][2] = line[line.length - 1][2] = 1;
     if (!closed) { line[0][1] = 0; line[line.length - 1][1] = 0; }
