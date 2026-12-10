@@ -29,9 +29,9 @@ It looked right in the screenshots that were checked, and wrong in the ones that
 - Every object is a stroke that **starts and ends on the line** (ground shapes) or a **closed
   loop** that was pulled out of the line (flyers). Small accents (the walker's head, teeth,
   an eye) are the only other strokes.
-- Even the speech balloon on a fall is one line: from the tip of its tail, one way runs up the
-  tail and round the outline, the other runs up the other side of the tail and swoops inside
-  into the scribble. The pen draws it out of the tip, both ways at once.
+- Dying is a flatline: the walker squashes down until it is just the line again, its head
+  shrinking back into the neck (hit in the air, it drops onto the line first). No floating
+  head, no speech balloon: less is more.
 - **No two different things' lines ever cross.** Where that cannot be avoided, the thing
   yields (a flower lies down) or it is a collision (you hit it).
 - **What you see is what you hit.** Collisions are tested on the drawn line itself, accents

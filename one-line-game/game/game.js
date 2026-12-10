@@ -2,7 +2,7 @@
 // this file only decides where things are, which pose they hold, and who walks into what.
 import { loadShape, parseShape, risePose, blendPose, scalePose } from '../engine/shape.js';
 import { compose } from '../engine/compose.js';
-import { drawWorld, drift, path } from '../engine/draw.js';
+import { drawWorld } from '../engine/draw.js';
 import { clamp, ease, lerp } from '../engine/geom.js';
 
 export async function loadLibrary(base = 'shapes/', extra = []) {
@@ -34,14 +34,14 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
   const G = {
     state: demo ? 'play' : 'menu', dist: 0, speed: 260, t: 0, animT: 0, frozen: false,
     obs: [], nextAt: 0, ids: 0, world: null, hostY: x => wobble(x),
-    py: 0, vy: 0, grounded: true, held: false, lag: 0, mix: 0, dead: null, deadT: 0, scribble: [],
+    py: 0, vy: 0, grounded: true, held: false, lag: 0, mix: 0, dead: null, deadT: 0, flatT: 0,
     jumpAt: 55, // demo mode jumps by itself this far before a hazard
     cleared: 0, deaths: 0, crossings: 0, met: 0
   };
   const FX = () => W / k * 0.26, cx = () => G.dist + FX();
 
   function reset() {
-    Object.assign(G, { dist: 0, speed: 260, t: 0, obs: [], nextAt: W / k + 160, py: 0, vy: 0, grounded: true, lag: 0, mix: 0, dead: null, deadT: 0 });
+    Object.assign(G, { dist: 0, speed: 260, t: 0, obs: [], nextAt: W / k + 160, py: 0, vy: 0, grounded: true, lag: 0, mix: 0, dead: null, deadT: 0, flatT: 0 });
   }
 
   // ---- spawning, all from shapes/objects.json ----
@@ -85,8 +85,7 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
   }
   function die(kind) {
     if (G.dead) return;
-    G.dead = kind; G.deadT = 0; on.sound?.('die');
-    G.scribble = Array.from({ length: 7 }, () => [rnd(-1, 1), rnd(0.4, 1)]);
+    G.dead = kind; G.deadT = 0; G.flatT = 0; on.sound?.('die');
   }
 
   // ---- one step of the world ----
@@ -98,7 +97,11 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     if (G.dead) {
       G.deadT += dt;
       if (G.dead === 'fall') { G.vy -= 1900 * dt; G.py += G.vy * dt; }
-      if (G.deadT > 1.1 && G.state === 'play') {
+      else if (!G.grounded) { // hit in the air: drop back onto the line first
+        G.vy = Math.min(G.vy, 0) - 2700 * dt; G.py += G.vy * dt;
+        const g = G.hostY(cx()) ?? 0; if (G.py <= g) { G.py = g; G.vy = 0; G.grounded = true; }
+      } else G.flatT += dt; // then flatline: the walker goes back into the line
+      if ((G.dead === 'fall' ? G.deadT > 1.1 : G.flatT > 0.9) && G.state === 'play') {
         if (demo) { G.deaths++; const keep = G.dist; reset(); G.dist = keep; G.nextAt = keep + W / k + 160; }
         else { G.state = 'over'; on.over?.(Math.floor(G.dist / 40)); }
       }
@@ -147,18 +150,26 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     let P = hero.play(null, G.animT * HM.fps);
     if (G.mix > 0.001) P = blendPose(P, hero.mix(G.dead ? HM.fallen : HM.air, G.dead ? HM.fallen : HM.air, 0), G.mix);
     const X = cx(), hy = x => G.hostY(x) ?? G.py;
+    // flatline: on a fall the whole figure squashes down until it is just the line again
+    const f = G.dead && G.dead !== 'fall' ? 1 - ease(clamp(G.flatT / 0.5, 0, 1)) : 1;
+    if (f < 1) P = { line: P.line.map(p => [p[0], p[1] * f, p[2]]), acc: P.acc, neckF: f };
     const body = G.grounded && !G.dead || (G.dead && G.dead !== 'fall' && G.grounded)
       ? P.line.map(p => [X + p[0], lerp(hy(X + p[0]), G.py, clamp(p[1] / 12, 0, 1)) + p[1], p[2]])
       : P.line.map(p => [X + p[0], G.py + p[1], p[2]]);
-    const headUp = -G.lag + (G.dead ? G.deadT * 90 : 0);
+    const headUp = -G.lag;
+    // the head shrinks back into the neck as the body flattens
+    const neckPts = P.line.filter((p, i) => p[2] && i > 0 && i < P.line.length - 1), neck = neckPts.length ? [X + neckPts.reduce((t, p) => t + p[0], 0) / neckPts.length, G.py + neckPts.reduce((t, p) => t + p[1], 0) / neckPts.length] : null;
     const acc = {};
     for (const [id, a] of Object.entries(P.acc)) {
       const isHead = id !== 'dome';
       if (!isHead && (!G.grounded || Math.max(...a.map(p => p[1])) < 1.5)) continue; // a fold lying flat is just the ground
       let pts = isHead ? a.map(p => [X + p[0], G.py + p[1] + headUp])
         : a.map(p => [X + p[0], (G.grounded ? lerp(hy(X + p[0]), G.py, clamp(p[1] / 12, 0, 1)) : G.py) + p[1]]);
-      if (id === 'head' && G.dead) { const c = [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length], r = G.deadT * 1.2; pts = pts.map(p => [c[0] + (p[0] - c[0]) * Math.cos(r) - (p[1] - c[1]) * Math.sin(r), c[1] + (p[0] - c[0]) * Math.sin(r) + (p[1] - c[1]) * Math.cos(r)]); }
-      if (G.dead && (id === 'antenna' || id === 'eye')) continue;
+      if (isHead && f < 1 && neck) {
+        if (f < 0.08) continue;
+        const n0 = [neck[0], G.py + (neck[1] - G.py) / Math.max(f, 1e-3)]; // where the neck was before squashing
+        pts = pts.map(p => [neck[0] + (p[0] - n0[0]) * f, neck[1] + (p[1] - n0[1]) * f]);
+      }
       acc[id] = pts;
     }
     const lift = Math.max(0, G.py - (G.hostY(X) ?? 0));
@@ -218,41 +229,7 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const view = { sx: x => (x - G.dist) * k, sy: y => base - y * k };
     drawWorld(ctx, G.world, view, { t: G.t });
-    if (G.dead) {
-      const hd = G.world.accents.find(a => a.id === 'hero' && a.name === 'head');
-      if (hd) { const c = hd.pts.reduce((s, p) => [s[0] + p[0] / hd.pts.length, s[1] + p[1] / hd.pts.length], [0, 0]); bubble(view.sx(c[0]) + 110 * k, view.sy(c[1]) + 10 * k); }
-    }
   }
-  // the speech balloon is one line too: from the tip of its tail, one way runs up the tail and round the
-  // outline, the other runs up the other side of the tail and swoops inside into the scribble. On a fall the
-  // pen draws it out of the tip, both ways at once.
-  function balloon() {
-    const E = th => [58 * Math.cos(th), 32 * Math.sin(th)], deg = Math.PI / 180;
-    const tip = [-40, 54], aL = Math.acos(-22 / 58), aR = Math.acos(-8 / 58);
-    const A = [[...tip, 1]];
-    for (let i = 0, n = 64; i <= n; i++) { const p = E(aL + (2 * Math.PI - (aL - aR)) * i / n); A.push([p[0], p[1], i === 0 ? 1 : 0]); }
-    const B = [[...tip, 1], [...E(aR), 1]];
-    const sc = []; let x0 = -40, y0 = 0;
-    G.scribble.forEach(([dy, h], i) => { const x = -40 + i * 10.5, c1 = [x + 2.6, -15 * h], c2 = [x + 7.9, 13 * h + dy * 5], e = [x + 10.5, dy * 3];
-      for (let j = 1; j <= 6; j++) { const t = j / 6, u = 1 - t; sc.push([u*u*u*x0 + 3*u*u*t*c1[0] + 3*u*t*t*c2[0] + t*t*t*e[0], u*u*u*y0 + 3*u*u*t*c1[1] + 3*u*t*t*c2[1] + t*t*t*e[1], 0]); }
-      x0 = e[0]; y0 = e[1]; });
-    const end = sc[sc.length - 1], r = B[1];
-    for (let j = 1; j < 10; j++) { const t = j / 10, u = 1 - t; B.push([u*u*r[0] + 2*u*t*14 + t*t*end[0], u*u*r[1] + 2*u*t*18 + t*t*end[1], 0]); }
-    sc.reverse().forEach(p => B.push(p)); B.push([-40, 0, 0]);
-    return [A, B];
-  }
-  function bubble(x, y) {
-    const u = ease(clamp(G.deadT * 3, 0, 1));
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineWidth = 2.7;
-    ctx.beginPath();
-    for (const S of balloon()) {
-      const n = Math.max(2, Math.round(S.length * u)), P = drift(S.slice(0, n).map(p => [p[0], p[1], 'balloon', p[2]]), G.t, 0.9, () => false);
-      P[0] = [S[0][0], S[0][1], 'balloon', 1];
-      path(ctx, P);
-    }
-    ctx.stroke(); ctx.restore();
-  }
-
   let last = performance.now(), running = true;
   function frame(now) {
     if (!running) return;
