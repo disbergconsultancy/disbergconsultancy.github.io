@@ -27,7 +27,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 .go{font:700 28px Caveat,cursive;color:var(--ink);background:transparent;border:3px solid var(--ink);border-radius:40px;min-height:52px;padding:0 34px;cursor:pointer;transition:transform .15s}
 .go:hover{transform:scale(1.05)}
 .keys{margin-top:16px;font:600 20px/1.4 Caveat,cursive;opacity:.85}
-kbd{font:inherit;border:1.5px solid currentColor;border-radius:6px;padding:0 6px}
 .hidden{display:none}
 @media (prefers-reduced-motion:reduce){.go{transition:none}}
 @media (max-height:700px) and (min-width:600px){.card{top:10px;width:min(620px,calc(100vw - 32px))}.card h1{font-size:40px;margin-bottom:6px}.card p{font-size:24px;margin-bottom:10px}.keys{margin-top:10px}}
@@ -39,7 +38,7 @@ kbd{font:inherit;border:1.5px solid currentColor;border-radius:6px;padding:0 6px
   <h1 id="title">One line, a cat and a crocodile</h1>
   <p id="msg"></p>
   <button class="go" id="go" type="button">Start walking</button>
-  <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · hold for a higher jump · <a href="studio.html" style="color:inherit">draw your own things</a></div>
+  <div class="keys" id="keys">tap to jump</div>
 </div>
 <script type="module">
 import { loadLibrary, createGame } from './game/game.js';
