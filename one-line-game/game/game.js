@@ -10,7 +10,7 @@ export async function loadLibrary(base = 'shapes/', extra = []) {
   const hero = await loadShape(base + man.hero.file);
   const defs = [];
   for (const d of man.things) { if (d.file) d.shape = await loadShape(base + d.file, d.height ? { height: d.height } : {}); defs.push(d); }
-  for (const x of extra) { try { defs.push({ ...x, shape: parseShape(x.svg, x.height ? { height: x.height } : {}) }); } catch (e) { console.warn('Skipped', x.name, e); } }
+  for (const x of extra) { if (defs.some(d => d.name === x.name)) continue; try { defs.push({ ...x, shape: parseShape(x.svg, x.height ? { height: x.height } : {}) }); } catch (e) { console.warn('Skipped', x.name, e); } }
   return { man, hero, defs };
 }
 

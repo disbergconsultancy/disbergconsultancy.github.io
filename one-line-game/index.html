@@ -65,7 +65,6 @@ loadLibrary('shapes/', custom).then(lib => {
       $('card').classList.remove('hidden'); $('go').focus();
     } } });
   if (location.hash === '#test') window.oneLine = game;
-  if (custom.length) $('msg').textContent += (best ? ' · ' : '') + 'with your ' + custom.map(c => c.name).join(', ');
   $('go').disabled = false; $('go').textContent = 'Start walking';
 }).catch(e => { console.error(e); $('msg').textContent = 'The drawings in shapes/ could not be loaded. Open this page from a web server, not as a file.'; });
 
