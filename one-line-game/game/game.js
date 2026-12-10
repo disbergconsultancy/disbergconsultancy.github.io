@@ -17,7 +17,7 @@ export async function loadLibrary(base = 'shapes/', extra = []) {
 const rnd = (a, b) => a + Math.random() * (b - a);
 const wobble = x => 0.35 * Math.sin(x * 0.037) + 0.25 * Math.sin(x * 0.113 + 2) + 0.15 * Math.sin(x * 0.29 + 1);
 
-export function createGame({ canvas, lib, demo = false, only = null, on = {} }) {
+export function createGame({ canvas, lib, demo = false, only = null, palette = null, on = {} }) {
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, k = 1, base = 0, dpr = 1;
   const resize = () => {
@@ -213,22 +213,30 @@ export function createGame({ canvas, lib, demo = false, only = null, on = {} }) 
     }
   }
 
-  // ---- progress shows only as colour: the line stays grey and the background, black at the start,
-  // slowly fills with a deep tint that swings between teal, blue, violet and plum (yellows go muddy this dark).
-  // It stays dark enough for the line to read. Subtle by design.
+  // ---- progress shows only as colour: the background starts black and walks through the palette
+  // (lib.man.palette, hex colours, e.g. from a coolors.co link), one colour per STEP metres, there and
+  // back again. The line (and the card text) switch between light and dark so they always read.
+  const hex = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+  const STEP = 120;
+  const stops = [[0, 0, 0], ...(palette?.length ? palette : lib.man.palette || ['#16112b', '#2a1530', '#0f2a33']).map(hex)];
+  const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   function bgAt(dist) {
     const m = G.state === 'menu' ? 0 : dist / 40;
-    const light = Math.min(13, m * 0.05), sat = Math.min(45, m * 0.3), hue = 260 - 70 * Math.cos(m * Math.PI / 400);
-    return `hsl(${hue.toFixed(1)} ${sat.toFixed(1)}% ${light.toFixed(1)}%)`;
+    const n = stops.length - 1, cyc = 2 * n, t = (m / STEP) % cyc, u = t <= n ? t : cyc - t;
+    const i = Math.min(n - 1, Math.floor(u)), f = u - i, A = stops[i], B = stops[i + 1];
+    return A.map((a, j) => Math.round(a + (B[j] - a) * f));
   }
-  let lastBg = '';
+  const css = c => `rgb(${c.join(' ')})`;
+  let lastBg = '', lastInk = '';
 
   // ---- drawing ----
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = bgAt(G.dist); if (bg !== lastBg) { lastBg = bg; on.bg?.(bg); }
+    const c = bgAt(G.dist), bg = css(c), ink = lum(c) > 0.15 ? '#1c1c1c' : '#c8c8c8';
+    if (bg !== lastBg) { lastBg = bg; on.bg?.(bg); }
+    if (ink !== lastInk) { lastInk = ink; on.ink?.(ink); }
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = ink; ctx.lineWidth = 2.7 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const view = { sx: x => (x - G.dist) * k, sy: y => base - y * k };
     drawWorld(ctx, G.world, view, { t: G.t });
   }

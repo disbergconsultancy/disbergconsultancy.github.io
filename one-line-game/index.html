@@ -54,8 +54,11 @@ try { custom = JSON.parse(localStorage.getItem('oneline-custom') || '[]'); } cat
 $('go').disabled = true; $('go').textContent = 'Loading…';
 let game;
 loadLibrary('shapes/', custom).then(lib => {
-  game = createGame({ canvas: $('c'), lib, on: {
+  // ?palette=264653-2a9d8f-e9c46a (the tail of a coolors.co link) tries a palette without editing objects.json
+  const pal = new URLSearchParams(location.search).get('palette');
+  game = createGame({ canvas: $('c'), lib, palette: pal ? pal.split('-').filter(h => /^[0-9a-f]{6}$/i.test(h)) : null, on: {
     bg: c => document.documentElement.style.setProperty('--bg', c),
+    ink: c => document.documentElement.style.setProperty('--ink', c),
     over: m => {
       if (m > best) { best = m; try { localStorage.setItem('oneline-best', best); } catch (e) {} }
       $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random() * 4)];
