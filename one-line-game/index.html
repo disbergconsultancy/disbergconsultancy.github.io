@@ -22,8 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 .hud{position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;font-family:Caveat,cursive}
 .score{font-size:40px;line-height:1;font-weight:700}
 .best{font-size:22px;opacity:.85}
-.mute{pointer-events:auto;font:600 14px Inter,sans-serif;color:var(--ink);background:#000;border:2px solid var(--ink);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
-.mute:focus-visible,.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .card{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
 .card h1{color:var(--ink);font:700 clamp(52px,12vw,84px)/1 Caveat,cursive;margin:0 0 8px}
 .card p{margin:0 auto 18px;max-width:34ch;font-size:16px}
@@ -39,7 +38,6 @@ kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;pad
 <canvas id="c" aria-label="Game: a white line figure walking along a line"></canvas>
 <div class="hud">
   <div><div class="score" id="score">0 m</div><div class="best" id="best"></div></div>
-  <button class="mute" id="mute" type="button">Sound on</button>
 </div>
 <div class="card" id="card">
   <h1 id="title">One Line</h1>
@@ -55,24 +53,6 @@ try { best = +localStorage.getItem('oneline-best') || 0; } catch (e) {}
 const showBest = () => { $('best').textContent = best ? 'best ' + best + ' m' : ''; };
 showBest();
 
-// ---- sound ----
-let ac = null, soundOn = true;
-function tone(f1, f2, dur, type = 'triangle', vol = 0.12) {
-  if (!soundOn) return;
-  try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
-    o.type = type; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur);
-  } catch (e) {}
-}
-const SOUNDS = {
-  jump: () => tone(300, 620, 0.14), land: () => tone(140, 90, 0.06, 'sine', 0.08), snap: () => tone(900, 500, 0.08, 'sine', 0.05),
-  die: () => { for (let i = 0; i < 5; i++) setTimeout(() => tone(180 + Math.random() * 160, 120 + Math.random() * 90, 0.09, 'sawtooth', 0.05), i * 85); }
-};
-$('mute').onclick = () => { soundOn = !soundOn; $('mute').textContent = soundOn ? 'Sound on' : 'Sound off'; };
-
 // things drawn in Line Studio and sent here with "Play with it"
 let custom = [];
 try { custom = JSON.parse(localStorage.getItem('oneline-custom') || '[]'); } catch (e) {}
@@ -81,7 +61,6 @@ $('go').disabled = true; $('go').textContent = 'Loading…';
 let game;
 loadLibrary('shapes/', custom).then(lib => {
   game = createGame({ canvas: $('c'), lib, on: {
-    sound: n => SOUNDS[n]?.(),
     score: m => { $('score').textContent = m + ' m'; },
     over: m => {
       if (m > best) { best = m; try { localStorage.setItem('oneline-best', best); } catch (e) {} }
@@ -95,7 +74,7 @@ loadLibrary('shapes/', custom).then(lib => {
   $('go').disabled = false; $('go').textContent = 'Start walking';
 }).catch(e => { console.error(e); $('msg').textContent = 'The drawings in shapes/ could not be loaded. Open this page from a web server, not as a file.'; });
 
-function start() { if (!game) return; game.start(); $('card').classList.add('hidden'); tone(220, 440, 0.12); }
+function start() { if (!game) return; game.start(); $('card').classList.add('hidden'); }
 $('go').onclick = start;
 addEventListener('keydown', e => {
   if (!['Space', 'ArrowUp', 'KeyW'].includes(e.code)) return;
