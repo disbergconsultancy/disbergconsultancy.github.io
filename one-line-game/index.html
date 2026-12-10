@@ -22,21 +22,22 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 .go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .card{position:fixed;left:50%;top:max(14px,calc(34% - 150px));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));text-align:center;padding:8px}
 .card h1{color:var(--ink);font:700 clamp(40px,9vw,64px)/1.05 Caveat,cursive;margin:0 0 10px;text-wrap:balance}
-.card p{margin:0 auto 18px;max-width:34ch;font-size:16px}
+.card p{margin:0 auto 16px;max-width:34ch;font:600 26px/1.2 Caveat,cursive;opacity:.9}
+.card p:empty{display:none}
 .go{font:700 28px Caveat,cursive;color:var(--ink);background:transparent;border:3px solid var(--ink);border-radius:40px;min-height:52px;padding:0 34px;cursor:pointer;transition:transform .15s}
 .go:hover{transform:scale(1.05)}
-.keys{margin-top:18px;font-size:14px;opacity:.9}
-kbd{font:600 13px Inter,sans-serif;border:1.5px solid #fff;border-radius:6px;padding:1px 6px}
+.keys{margin-top:16px;font:600 20px/1.4 Caveat,cursive;opacity:.85}
+kbd{font:inherit;border:1.5px solid currentColor;border-radius:6px;padding:0 6px}
 .hidden{display:none}
 @media (prefers-reduced-motion:reduce){.go{transition:none}}
-@media (max-height:700px) and (min-width:600px){.card{top:10px;width:min(620px,calc(100vw - 32px))}.card h1{font-size:40px;margin-bottom:6px}.card p{font-size:14.5px;max-width:56ch;margin-bottom:12px}.keys{margin-top:10px}}
+@media (max-height:700px) and (min-width:600px){.card{top:10px;width:min(620px,calc(100vw - 32px))}.card h1{font-size:40px;margin-bottom:6px}.card p{font-size:24px;margin-bottom:10px}.keys{margin-top:10px}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Game: a white line figure walking along a line"></canvas>
 <div class="card" id="card">
   <h1 id="title">One line, a cat and a crocodile</h1>
-  <p id="msg">Keep going as far as you can. Everything here is one line: the walker, the hills, the flowers, the cacti, the rocks, the cat and the crocodile. Jump the gaps and whatever is in your way. The further you get, the more the line changes colour.</p>
+  <p id="msg"></p>
   <button class="go" id="go" type="button">Start walking</button>
   <div class="keys" id="keys"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · hold for a higher jump · <a href="studio.html" style="color:inherit">draw your own things</a></div>
 </div>
@@ -45,7 +46,7 @@ import { loadLibrary, createGame } from './game/game.js';
 const $ = id => document.getElementById(id);
 let best = 0;
 try { best = +localStorage.getItem('oneline-best') || 0; } catch (e) {}
-if (best) $('msg').textContent += ' Your best: ' + best + ' metres.';
+if (best) $('msg').textContent = 'best ' + best + ' m';
 
 // things drawn in Line Studio and sent here with "Play with it"
 let custom = [];
@@ -59,12 +60,12 @@ loadLibrary('shapes/', custom).then(lib => {
     over: m => {
       if (m > best) { best = m; try { localStorage.setItem('oneline-best', best); } catch (e) {} }
       $('title').textContent = ['Oof.', 'Hmph!', 'Again?', 'Well…'][Math.floor(Math.random() * 4)];
-      $('msg').textContent = m + ' metres' + (m >= best && m > 0 ? ' — a new best.' : '. Best so far: ' + best + ' m.');
+      $('msg').textContent = m + ' m' + (m >= best && m > 0 ? ' · a new best' : ' · best ' + best + ' m');
       $('go').textContent = 'Walk again'; $('keys').classList.add('hidden');
       $('card').classList.remove('hidden'); $('go').focus();
     } } });
   if (location.hash === '#test') window.oneLine = game;
-  if (custom.length) $('msg').textContent += ' Your own drawings are in the mix: ' + custom.map(c => c.name).join(', ') + '.';
+  if (custom.length) $('msg').textContent += (best ? ' · ' : '') + 'with your ' + custom.map(c => c.name).join(', ');
   $('go').disabled = false; $('go').textContent = 'Start walking';
 }).catch(e => { console.error(e); $('msg').textContent = 'The drawings in shapes/ could not be loaded. Open this page from a web server, not as a file.'; });
 
