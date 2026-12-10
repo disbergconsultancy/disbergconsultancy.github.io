@@ -43,12 +43,17 @@ function walkable(r) {
     for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) y = Math.max(y, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); }
     h.push(y);
   }
+  // keep the drawn height: widen the base until the walker can take the slopes (up to 3x)
+  let steep = 0; for (let i = 1; i < h.length; i++) steep = Math.max(steep, Math.abs(h[i] - h[i - 1]) / step);
+  const widen = Math.min(3, Math.max(1, steep / 0.55)), xc = (x0 + x1) / 2;
+  if (widen > 1) { const H2 = []; for (let j = 0; j < h.length * widen; j++) { const u = j / widen, i = Math.floor(u), f = u - i; H2.push((h[i] ?? 0) * (1 - f) + (h[i + 1] ?? 0) * f); } h.splice(0, h.length, ...H2); }
+  const X0 = xc - (x1 - x0) * widen / 2;
   const m = 0.55 * step; // the steepest slope the walker can take
   for (let i = 1; i < h.length; i++) h[i] = Math.min(h[i], h[i - 1] + m);
   for (let i = h.length - 2; i >= 0; i--) h[i] = Math.min(h[i], h[i + 1] + m);
-  let pts = h.map((y, i) => [x0 + i * step, y]);
+  let pts = h.map((y, i) => [X0 + i * step, y]);
   const pad = Math.max(...h) / 0.55 * 0.5; // ease the feet out a little further
-  pts = [[x0 - pad, 0], ...pts, [x1 + pad, 0]];
+  pts = [[X0 - pad, 0], ...pts, [X0 + (h.length - 1) * step + pad, 0]];
   pts = chaikin(rdp(pts, 0.6), 3, { cornerDeg: 179 });
   pts[0][1] = 0; pts[pts.length - 1][1] = 0;
   return pts.map(p => [p[0], p[1]]);
