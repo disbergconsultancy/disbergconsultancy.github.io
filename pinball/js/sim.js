@@ -125,7 +125,8 @@ class Game {
     this.resetPlayer();
   }
 
-  emit(type, d) { this.events.push({ type, ...d }); }
+  // x, y: where the ball was when it happened, for stereo sound and sparks
+  emit(type, d) { const c = this.cur; this.events.push({ type, x: c ? c.x : CX, y: c ? c.y : 600, ...d }); }
   say(text, hold = 2) { this.emit('say', { text, hold }); }
   after(s, fn) { this.jobs.push({ t: this.t + s, fn }); }
   take() { const e = this.events; this.events = []; return e; }
@@ -169,7 +170,7 @@ class Game {
     if (f.on === on) return;
     f.on = on;
     if (this.state !== 'play' || this.tilted) return;
-    this.emit(on ? 'flip' : 'unflip', { i });
+    this.emit(on ? 'flip' : 'unflip', { i, x: this.flippers[i].x, y: T.flipper.y });
     // flippers also shift the lit C-O-M-E-T letters, so you can steer a gap under the ball
     if (on) this.lanes = i ? [this.lanes[4], ...this.lanes.slice(0, 4)] : [...this.lanes.slice(1), this.lanes[0]];
   }
@@ -201,7 +202,8 @@ class Game {
   /* ----- scoring ----- */
   add(n) {
     if (this.tilted || this.state === 'over') return;
-    this.score += n * (this.multiball ? 2 : 1);
+    n *= this.multiball ? 2 : 1; this.score += n;
+    if (n >= 1000) this.emit('score', { n });
     if (!this.replayed && this.score >= REPLAY) {
       this.replayed = true; this.extraBalls++;
       this.emit('knock'); this.say('Extra ball for 250,000', 3);
@@ -336,14 +338,15 @@ class Game {
     if (this.spinLit > 0) this.spinLit = Math.max(0, this.spinLit - DT);
     if (this.saveT > 0 && this.launched) this.saveT = Math.max(0, this.saveT - DT);
     if (this.queue > 0 && this.state === 'play' && !this.balls.some(b => b.x > 498 && b.y > 200)) { this.queue--; this.addBall(true); }
-    this.moveSpinner();
+    this.cur = { x: 39, y: T.spinner.y }; this.moveSpinner(); this.cur = null;
 
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
       if (b.held) continue;
-      this.moveBall(b);
+      this.cur = b; this.moveBall(b);
       if (b.y > H + 10) this.drained(b);
     }
+    this.cur = null;
     for (let i = 0; i < this.balls.length; i++) for (let j = i + 1; j < this.balls.length; j++) this.clash(this.balls[i], this.balls[j]);
   }
 

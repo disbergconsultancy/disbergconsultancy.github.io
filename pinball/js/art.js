@@ -85,7 +85,7 @@ function planet(g, x, y, r, a, b) { disc(g, x, y, r, a); g.save(); disc(g, x, y,
 const MOON = { x: 253, y: 604, r: 100 };
 const lamps = [];
 const lamp = (name, x, y, r, color, label, o = {}) => lamps.push({ name, x, y, r, color, label, ...o });
-T.lanes.forEach((l, i) => lamp('lane' + i, l.x, 172, 13, C.yellow, 'COMET'[i]));
+T.lanes.forEach((l, i) => lamp('lane' + i, l.x, 162, 11, C.yellow, 'COMET'[i]));
 T.dropFaces.forEach((d, i) => lamp('drop' + i, d.x + d.nx * 34, d.y + d.ny * 34, 11.5, C.orange, 'RODEO'[i]));
 T.standFaces.forEach((d, i) => lamp('stand' + i, d.x + d.nx * 28, d.y + d.ny * 28, 9.5, [C.red, C.yellow, C.sky][i], ''));
 for (let i = 1; i <= 10; i++) { const a = (168 + (i - 1) * 22.67) * Math.PI / 180; lamp('bonus' + i, MOON.x + Math.cos(a) * 122, MOON.y + Math.sin(a) * 122, 15, i === 10 ? C.red : C.yellow, String(i)); }
@@ -218,5 +218,5 @@ function door() {
 }
 function glow() { const [c, g] = canvas(128, 128), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,.9)'); q.addColorStop(.35, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return c; }
 
-root.Art = { C, lamps, playfield, backglass, Panel, capArt, face, bull, spinnerArt, slingArt, apron, door, glow, rider };
+root.Art = { canvas, disc, star, rays, text, mesas, planet, path, C, lamps, playfield, backglass, Panel, capArt, face, bull, spinnerArt, slingArt, apron, door, glow, rider };
 })(self);

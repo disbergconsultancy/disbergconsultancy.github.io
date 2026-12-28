@@ -3,7 +3,7 @@
 'use strict';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('comet-rodeo.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('comet-rodeo.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
-const game = new Sim.Game(); let view, scores = store.get('scores', []), muted = store.get('muted', false), paused = false, message = 'Press start', until = 0, resting = 'Press start';
+const game = new Sim.Game(); let view, scores = store.get('scores', []), muted = store.get('muted', false), tune = store.get('music', true), whole = store.get('whole', false), paused = false, message = 'Press start', until = 0, resting = 'Press start';
 if (!Array.isArray(scores)) scores = [];
 
 /* ----- page ----- */
@@ -32,8 +32,15 @@ function gameOver(score) {
   if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (!$('over').hidden) makes ? $('name').select() : $('again').focus({ preventScroll: true }); }, 900);
   overAt = performance.now();
 }
-function pause(on) { if (on === paused || (on && game.state !== 'play' && game.state !== 'bonus')) return; paused = on; release(); Sound.rolling(0); sheet(on ? 'pause' : null); if (on) $('resume').focus({ preventScroll: true }); }
-function setMute(m) { muted = m; Sound.mute(m); store.set('muted', m); $('sound').setAttribute('aria-pressed', String(!m)); $('sound').textContent = m ? 'Sound off' : 'Sound on'; }
+function pause(on) { if (on === paused || (on && game.state !== 'play' && game.state !== 'bonus')) return; paused = on; release(); Sound.rolling(0); Sound.hush(on); sheet(on ? 'pause' : null); if (on) $('resume').focus({ preventScroll: true }); }
+function setMute(m) { muted = m; Sound.mute(m); store.set('muted', m); $('sound').setAttribute('aria-pressed', String(!m)); $('sound').classList.toggle('off', m); }
+function setTune(on) { tune = on; Sound.music(on); store.set('music', on); $('music').textContent = on ? 'Jukebox on' : 'Jukebox off'; $('music').setAttribute('aria-pressed', String(on)); }
+function setView(w) { whole = w; store.set('whole', w); $('view').textContent = w ? 'View: whole machine' : 'View: close up'; }
+const full = document.documentElement.requestFullscreen && document.fullscreenEnabled;
+function fullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => { $('full').hidden = true; }); }
+// a short buzz in the hand, on phones that have one
+const BUZZ = { bumper: 14, sling: 12, drop: 10, stand: 8, knock: 45, stampede: [30, 40, 30, 40, 60], jackpot: [40, 30, 40, 30, 80], tilt: 200, nudge: 18, plunge: 15 };
+const buzz = e => { if (BUZZ[e.type] && !calm && !muted && navigator.vibrate) try { navigator.vibrate(BUZZ[e.type]); } catch { /* not allowed here */ } };
 
 /* ----- input: several keys or fingers can hold the same flipper ----- */
 const held = { l: new Set(), r: new Set(), p: new Set() };
@@ -47,6 +54,9 @@ const NUDGE = { KeyA: [1, -.35], KeyD: [-1, -.35], ArrowUp: [0, -1], KeyW: [0, -
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') { if (e.code === 'Enter') { e.preventDefault(); begin(); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyC' && !e.repeat) return setView(!whole);
+  if (e.code === 'KeyF' && !e.repeat && full) return fullscreen();
+  if (e.code === 'KeyJ' && !e.repeat) return setTune(!tune);
   if (e.code === 'KeyS' && !e.repeat) return setMute(!muted);
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) return pause(!paused);
   const k = KEYS[e.code], n = NUDGE[e.code]; if (!k && !n) return;
@@ -65,9 +75,9 @@ $('launch').addEventListener('pointerdown', e => { e.preventDefault(); Sound.sta
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { for (const k in held) hold(k, e.pointerId, false); });
 $('nudge').addEventListener('pointerdown', e => { e.preventDefault(); game.nudge(Math.random() < .5 ? .5 : -.5, -1); });
 for (const id of ['table', 'launch', 'nudge']) for (const t of ['contextmenu', 'touchstart']) $(id).addEventListener(t, e => e.preventDefault(), { passive: false });
-$('go').onclick = begin; $('again').onclick = begin; $('resume').onclick = () => pause(false); $('restart').onclick = begin; $('halt').onclick = () => pause(!paused); $('sound').onclick = () => setMute(!muted);
+$('go').onclick = begin; $('again').onclick = begin; $('resume').onclick = () => pause(false); $('restart').onclick = () => { Sound.hush(false); begin(); }; $('music').onclick = () => setTune(!tune); $('view').onclick = () => setView(!whole); $('full').onclick = fullscreen; $('full').hidden = !full; $('halt').onclick = () => pause(!paused); $('sound').onclick = () => setMute(!muted);
 addEventListener('pagehide', saveScore);
-addEventListener('blur', () => { release(); pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+addEventListener('blur', () => { release(); pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); Sound.hush(true); } else if (!paused) Sound.hush(false); });
 
 /* ----- the clock ----- */
 let lastT = 0, owed = 0;
@@ -76,23 +86,26 @@ function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
   if (!paused) { owed += dt; while (owed >= Sim.DT) { game.step(); owed -= Sim.DT; } }
   for (const e of game.take()) {
-    Sound.play(e); view.on(e);
+    Sound.play(e); view.on(e); buzz(e);
     if (e.type === 'say') { message = e.text; until = now + e.hold * 1000; if (e.hold < 8) $('live').textContent = e.text; }
     if (e.type === 'over') { resting = 'Game over'; gameOver(e.score); }
   }
   const lane = game.state === 'play' && game.laneBall() && !game.laneBall().auto;
   $('launch').hidden = !lane; $('nudge').hidden = lane;
   if (now > until) message = game.state === 'attract' ? 'Press start' : game.state === 'over' ? 'Game over' : lane ? 'Pull the plunger' : game.multiball ? 'Stampede: shoot the lasso' : game.stampedeLit ? 'Shoot the lasso' : '';
-  let v = 0; if (!paused) for (const b of game.balls) if (!b.held) v = Math.max(v, Math.hypot(b.vx, b.vy)); Sound.rolling(v);
-  view.render(game, dt, message, best());
+  let v = 0, x = 270; if (!paused) for (const b of game.balls) { const s = Math.hypot(b.vx, b.vy); if (!b.held && s > v) { v = s; x = b.x; } } Sound.rolling(v, x); Sound.gallop(game.multiball);
+  view.render(game, paused ? 0 : dt, message, best(), whole);
+  $('hud').hidden = game.state === 'attract' || view.scoreInView || view.shot === 'glass' || view.shot === 'over';
 }
 function fit() { const w = innerWidth, h = innerHeight, touch = matchMedia('(pointer: coarse)').matches; const safe = parseFloat(getComputedStyle($('live')).paddingBottom) || 0;
-  view.resize(w, h, { top: w < 1000 ? $('halt').getBoundingClientRect().bottom + 6 : 14, bottom: (touch ? 78 : 10) + safe }); }
+  const wide = w / h > 1.25, bar = $('halt').getBoundingClientRect().bottom + 6, short = h < 500 && wide, hw = short ? w * .27 : Math.min(440, w - 190), hud = hw * 210 / 1200 + 22;
+  $('hud').style.width = hw + 'px';
+  view.resize(w, h, { top: w < 1000 && !short ? bar : 14, hud: Math.max(bar, hud), bottom: (touch && !short ? 78 : 8) + safe, sheet: short ? 8 : $('start').offsetHeight + 24 || 260, over: short ? 8 : Math.max(300, h * .4) }, wide); }
 
-showScores(); setMute(muted); sheet('start');
+showScores(); setMute(muted); setTune(tune); setView(whole); sheet('start');
 Promise.all(['400 40px Shrikhand', '400 40px "Bowlby One"', '500 16px Rubik'].map(f => document.fonts.load(f))).catch(() => {}).then(() => {
   try { view = new View(table, calm); } catch (e) { console.error(e); $('start').hidden = true; $('nogl').hidden = false; return; }
-  fit(); addEventListener('resize', fit); document.body.classList.add('ready'); requestAnimationFrame(frame);
+  $('hud').append(view.panel.canvas); fit(); addEventListener('resize', fit); document.body.classList.add('ready'); requestAnimationFrame(frame);
   window.cometRodeo = { game, view };
 });
 })();

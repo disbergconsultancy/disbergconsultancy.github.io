@@ -42,9 +42,10 @@ class View {
     this.ratio = Math.min(root.devicePixelRatio || 1, 2); r.setPixelRatio(this.ratio);
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene(); this.table = new THREE.Group(); this.scene.add(this.table);
-    this.camera = new THREE.PerspectiveCamera(30, 1, 100, 9000);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 40, 12000);
     this.max = r.capabilities.getMaxAnisotropy();
-    this.build(); this.balls = []; this.level = {};
+    this.build(); this.balls = []; this.level = {}; this.room = new Room(this); this.effects();
+    this.shots = {}; this.shot = 'room'; this.lean = { x: 0, z: 0 }; this.jolt = 0;
   }
   tex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, this.max); return t; }
   mat(color, o = {}) { return new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: 0, envMapIntensity: o.metalness ? .85 : .22, ...o }); }
@@ -55,14 +56,16 @@ class View {
   build() {
     const art = Art.playfield(), field = this.tex(art.off), S = this.scene;
     this.environment(field);
-    S.add(new THREE.HemisphereLight('#fff6e6', '#7a4a60', 1.35));
-    const sun = new THREE.DirectionalLight('#fff3dc', 2); sun.position.set(-330, 900, -260); sun.target.position.set(0, 0, 20); sun.castShadow = true;
-    const q = sun.shadow; q.mapSize.set(2048, 2048); q.bias = -.0006; q.normalBias = 1.5; Object.assign(q.camera, { left: -420, right: 420, top: 640, bottom: -640, near: 200, far: 1900 }); S.add(sun, sun.target);
+    // a dim room and one lamp over the table; the playfield also glows a little from its own bulbs
+    S.add(new THREE.HemisphereLight('#ffe2c4', '#5a2c52', .8));
+    const sun = new THREE.SpotLight('#ffe9c8', 1.75, 0, .62, .7, 0); sun.position.set(-260, 1250, -120); sun.target.position.set(0, 0, -20); sun.castShadow = true; this.sun = sun;
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = 1.5; sun.shadow.camera.near = 500; sun.shadow.camera.far = 2300; S.add(sun, sun.target);
+    this.flash = new THREE.PointLight('#ffb040', 0, 900, 1.2); this.flash.position.set(0, 230, 60); this.table.add(this.flash);
 
     const chrome = this.mat('#cdd2d6', { metalness: 1, roughness: .22 }), plum = this.mat(C.plum, { roughness: .75, envMapIntensity: .08 }), cream = this.mat(C.cream),
-      white = this.mat('#fff8ea', { roughness: .7 }), red = this.mat(C.red, { roughness: .35 }), yellow = this.mat(C.yellow, { roughness: .35 }), wood = this.mat('#b8432f', { roughness: .4 });
+      white = this.mat('#fff8ea', { roughness: .7 }), red = this.mat(C.red, { roughness: .35 }), yellow = this.mat(C.yellow, { roughness: .35 }), wood = this.mat('#c9402c', { roughness: .4, emissive: '#c9402c', emissiveIntensity: .42 });
 
-    const pf = this.add(new THREE.PlaneGeometry(T.W, T.H).rotateX(-Math.PI / 2), this.mat('#fff', { map: field, roughness: .62, envMapIntensity: .08 }), { cast: false }); pf.position.y = 0;
+    const pf = this.add(new THREE.PlaneGeometry(T.W, T.H).rotateX(-Math.PI / 2), this.mat('#fff', { map: field, roughness: .55, envMapIntensity: .1, emissive: '#fff', emissiveMap: field, emissiveIntensity: .2 }), { cast: false }); pf.position.y = 0;
 
     // outside: walls, arch, cabinet
     const inner = [[14, 1090], ...T.arch, [536, 1090]];
@@ -70,8 +73,9 @@ class View {
     this.add([new THREE.BoxGeometry(14, 60, 1130).translate(-OX - 23, 12, 0), new THREE.BoxGeometry(14, 60, 1130).translate(OX + 23, 12, 0)], wood);
     this.add([new THREE.BoxGeometry(20, 7, 1130).translate(-OX - 23, 45, 0), new THREE.BoxGeometry(20, 7, 1130).translate(OX + 23, 45, 0), ], chrome);
     this.add(new THREE.BoxGeometry(626, 9, 40).translate(0, 44, OZ + 42), this.mat('#8d959b', { metalness: 1, roughness: .3 }));
-    this.add(new THREE.BoxGeometry(600, 900, 40).translate(0, -410, OZ + 40), wood);
-    const badge = this.add(new THREE.PlaneGeometry(330, 242).translate(0, -125, OZ + 61), this.mat('#fff', { map: this.tex(Art.door()) })); badge.castShadow = false;
+    this.add([new THREE.BoxGeometry(612, 430, 1150).translate(0, -230, 10)], wood);
+    this.add([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.BoxGeometry(36, 560, 36).translate(x * 282, -672, z * 545 + 10)), chrome);
+    const badge = this.add(new THREE.PlaneGeometry(330, 242).translate(0, -190, OZ + 47), this.mat('#fff', { map: this.doorTex = this.tex(Art.door()), emissive: '#fff', emissiveMap: this.doorTex, emissiveIntensity: .5 })); badge.castShadow = false;
 
     // metalwork and rubber
     this.add([...rail(T.orbit, 2.5, 26), ...rail(T.guideL, 2.5, 22), ...rail(T.guideR, 2.5, 22), ...rail(T.saucerCup, 2.5, 26), ...rail(T.saucerSide, 2.5, 26), ...rail([[T.laneWall.x, T.laneWall.y0], [T.laneWall.x, 1080]], 3, 26)], chrome);
@@ -171,35 +175,117 @@ class View {
     this.add(new THREE.BoxGeometry(632, 480, 90).translate(0, 240, -47), wood, { to: g });
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(600, 430), new THREE.MeshBasicMaterial({ map: this.tex(Art.backglass()) })); glass.position.set(0, 240, .5); g.add(glass); this.glass = glass;
     this.panel = new Art.Panel(); this.panelTex = this.tex(this.panel.canvas); this.panelTex.generateMipmaps = false; this.panelTex.minFilter = THREE.LinearFilter;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(600, 105), new THREE.MeshBasicMaterial({ map: this.panelTex })); p.position.set(0, 77.5, 1.5); g.add(p);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(600, 105), new THREE.MeshBasicMaterial({ map: this.panelTex })); p.position.set(0, 77.5, 1.5); g.add(p); this.score = p;
+    // the glass over the table shows the backglass upside down, just as a real one does
+    const m = this.mirror = new THREE.Group(); m.scale.y = -1; m.position.y = 100; this.table.add(m); const inner = this.mirrorBack = new THREE.Group(); m.add(inner); inner.position.copy(g.position);
+    for (const [w, h, y, map] of [[600, 430, 240, glass.material.map], [600, 105, 77.5, this.panelTex]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: .085, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); q.position.set(0, y, 0); q.renderOrder = 20; inner.add(q); }
+    this.shine = 0;
     this.add([new THREE.BoxGeometry(622, 11, 12).translate(0, 460, 2), new THREE.BoxGeometry(622, 11, 12).translate(0, 20, 2), new THREE.BoxGeometry(11, 450, 12).translate(-305, 240, 2), new THREE.BoxGeometry(11, 450, 12).translate(305, 240, 2)], chrome, { to: g });
   }
 
-  /* Fit the whole machine in the window, whatever its shape. pad: pixels kept clear at top and bottom. */
-  resize(w, h, pad) {
-    this.r.setSize(w, h, false); const cam = this.camera, tall = Math.max(0, Math.min(1, (h / w - .8) / 1.1)); cam.aspect = w / h; cam.updateProjectionMatrix();
-    const el = (57 + 8 * tall) * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el)), mid = new THREE.Vector3(0, 60, -40), pts = [];
-    this.back.rotation.x = -.38 - .17 * tall; this.table.updateMatrixWorld(true);
-    for (const x of [-316, 316]) { pts.push(new THREE.Vector3(x * .97, 48, OZ + 62), new THREE.Vector3(x * .97, 14, OZ + 90), new THREE.Vector3(x, 480, 6).applyMatrix4(this.back.matrixWorld), new THREE.Vector3(x, 480, -92).applyMatrix4(this.back.matrixWorld)); }
-    const top = 1 - 2 * pad.top / h, bottom = -1 + 2 * pad.bottom / h; let lo = 600, hi = 8000;
-    const box = d => { cam.position.copy(mid).addScaledVector(dir, d); cam.lookAt(mid); cam.updateMatrixWorld(); const p = pts.map(v => v.clone().project(cam)); return { x: Math.max(...p.map(v => Math.abs(v.x))), t: Math.max(...p.map(v => v.y)), b: Math.min(...p.map(v => v.y)) }; };
-    for (let i = 0; i < 26; i++) {
-      const d = (lo + hi) / 2; let b = box(d);
-      for (let j = 0; j < 5; j++) { mid.z -= ((b.t + b.b) / 2 - (top + bottom) / 2) * d * Math.tan(cam.fov * Math.PI / 360) / Math.sin(el); b = box(d); }
-      if (b.x < .985 && b.t - b.b < top - bottom) hi = d; else lo = d;
+  effects() {
+    const n = this.nSpark = 140, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3).fill(-9999), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    this.sparks = new THREE.Points(g, new THREE.PointsMaterial({ map: this.tex(Art.glow()), size: 17, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.sparks.frustumCulled = false; this.table.add(this.sparks);
+    this.spark = Array.from({ length: n }, () => ({ l: 0 })); this.nextSpark = 0; this.pops = []; this.popTex = {};
+    const t = new THREE.BufferGeometry(), N = 14; t.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); t.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 8), 4));
+    const ix = []; for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); t.setIndex(ix);
+    this.trailGeo = t; this.trailMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); this.trails = [];
+  }
+  burst(x, y, h, n, colors, speed) {
+    if (this.calm) return;
+    for (let i = 0; i < n; i++) { const s = this.spark[this.nextSpark = (this.nextSpark + 1) % this.nSpark], a = Math.random() * 6.283, v = speed * (.4 + Math.random() * .8); Object.assign(s, { l: 1, k: 1.6 + Math.random() * 1.8, x: x - OX, y: h, z: y - OZ, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 90 + Math.random() * 260, c: new THREE.Color(colors[i % colors.length]) }); }
+  }
+  pop(n, x, y) {
+    const key = n.toLocaleString('en'); let map = this.popTex[key];
+    if (!map) { const [c, g] = Art.canvas(384, 128); Art.text(g, key, 192, 68, key.length > 6 ? 72 : 80, n >= 10000 ? C.yellow : C.cream, { line: C.plum, lw: 18 }); map = this.popTex[key] = this.tex(c); }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false })), k = n >= 10000 ? 66 : 36; s.scale.set(k * 3, k, 1); s.position.copy(V(Math.max(90, Math.min(430, x)), y, 60)); s.renderOrder = 30; s.userData.l = 1; this.table.add(s); this.pops.push(s);
+    if (this.pops.length > 7) { const o = this.pops.shift(); this.table.remove(o); o.material.dispose(); }
+  }
+  moveEffects(game, dt) {
+    const p = this.sparks.geometry.attributes.position, c = this.sparks.geometry.attributes.color;
+    this.spark.forEach((s, i) => { if (s.l <= 0) return; s.l -= dt * s.k; s.vy -= 900 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; if (s.y < 3) { s.y = 3; s.vy *= -.4; } const l = Math.max(0, s.l); p.setXYZ(i, s.x, l ? s.y : -9999, s.z); c.setXYZ(i, s.c.r * l, s.c.g * l, s.c.b * l); }); p.needsUpdate = c.needsUpdate = true;
+    this.pops = this.pops.filter(s => { s.userData.l -= dt / 1.1; s.position.y += dt * 70; s.material.opacity = Math.min(1, s.userData.l * 2.5); if (s.userData.l > 0) return true; this.table.remove(s); s.material.dispose(); return false; });
+    // a streak of light behind each ball, longer the faster it goes
+    game.balls.forEach((b, i) => {
+      let t = this.trails[i]; if (!t) { t = this.trails[i] = { pts: [], m: new THREE.Mesh(this.trailGeo.clone(), this.trailMat) }; t.m.frustumCulled = false; t.m.renderOrder = 3; this.table.add(t.m); }
+      const q = t.pts; if (q.length && Math.hypot(q[0].x - b.x, q[0].y - b.y) > 260) q.length = 0; q.unshift({ x: b.x, y: b.y }); q.length = Math.min(14, q.length); t.m.visible = !b.held && !this.calm;
+      const a = t.m.geometry.attributes.position, k = t.m.geometry.attributes.color;
+      for (let j = 0; j < 14; j++) { const u = q[Math.min(j, q.length - 1)], v = q[Math.min(j + 1, q.length - 1)] || u, dx = u.x - v.x, dy = u.y - v.y, l = Math.hypot(dx, dy) || 1, w = 11 * (1 - j / 14), f = Math.min(.3, l / 90) * (1 - j / 13); a.setXYZ(j * 2, u.x - OX - dy / l * w, 9, u.y - OZ + dx / l * w); a.setXYZ(j * 2 + 1, u.x - OX + dy / l * w, 9, u.y - OZ - dx / l * w); k.setXYZW(j * 2, 1, .9, .7, f); k.setXYZW(j * 2 + 1, 1, .9, .7, f); }
+      a.needsUpdate = k.needsUpdate = true;
+    });
+    for (let i = game.balls.length; i < this.trails.length; i++) { this.trails[i].m.visible = false; this.trails[i].pts.length = 0; }
+  }
+
+  /* ----- camera ----- */
+  // the closest viewpoint at this angle that keeps every point between the margins
+  frame(pts, el, az, fov, top, bottom) {
+    const cam = this.probe || (this.probe = new THREE.PerspectiveCamera()), W = this.w, H = this.h; cam.fov = fov; cam.aspect = W / H; cam.near = 10; cam.far = 20000; cam.updateProjectionMatrix();
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), mid = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pts.length), t1 = 1 - 2 * top / H, b1 = -1 + 2 * bottom / H, tan = Math.tan(fov * Math.PI / 360), R = new THREE.Vector3(), U = new THREE.Vector3(), F = new THREE.Vector3();
+    const look = d => { cam.position.copy(mid).addScaledVector(dir, d); cam.lookAt(mid); cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(R, U, F); const p = pts.map(v => v.clone().project(cam)), X = p.map(v => v.x), Y = p.map(v => v.y); return { l: Math.min(...X), r: Math.max(...X), t: Math.max(...Y), b: Math.min(...Y) }; };
+    let lo = 500, hi = 9000, best = null;
+    for (let i = 0; i < 24; i++) {
+      const d = (lo + hi) / 2; let q = look(d);
+      for (let j = 0; j < 6; j++) { mid.addScaledVector(U, ((q.t + q.b) / 2 - (t1 + b1) / 2) * d * tan).addScaledVector(R, (q.l + q.r) / 2 * d * tan * cam.aspect); q = look(d); }
+      if (q.r - q.l < 1.97 && q.t - q.b < t1 - b1) { hi = d; best = { pos: cam.position.clone(), mid: mid.clone(), fov, d }; } else lo = d;
     }
-    box(hi); this.home = cam.position.clone(); this.dirty = true;
+    return best || { pos: cam.position.clone(), mid: mid.clone(), fov, d: hi };
+  }
+  // pad: pixels to keep clear. hud: height of the score display used when the backglass is out of sight
+  resize(w, h, pad, wide) {
+    this.w = w; this.h = h; this.r.setSize(w, h, false); const tall = Math.max(0, Math.min(1, (h / w - .8) / 1.1)), rad = Math.PI / 180, P = (x, y, z) => new THREE.Vector3(x, y, z);
+    this.back.rotation.x = -.3 - .24 * tall; this.mirrorBack.rotation.x = this.back.rotation.x; this.table.position.set(0, 0, 0); this.table.updateMatrixWorld(true);
+    const both = f => [f(-1), f(1)], onBack = (y, z = 6) => both(s => P(s * 316, y, z).applyMatrix4(this.back.matrixWorld));
+    const front = [...both(s => P(s * 312, 48, OZ + 60))], field = [...front, ...both(s => P(s * 290, 34, -OZ - 6))], el = (52 + 9 * tall) * rad, fov = 40 - 8 * tall;
+    const all = this.frame([...front, ...onBack(480), ...onBack(480, -92)], (52 + 11 * tall) * rad, 0, 32, pad.top, pad.bottom), near = this.frame(field, el, 0, fov, wide ? 12 : pad.hud, pad.bottom), withBack = [480, 132].map(y => this.frame([...field, ...onBack(y)], el, 0, fov, pad.top, pad.bottom));
+    // a tall window has room for the backglass, or at least its score reels, at little cost
+    this.shots = { whole: all, play: withBack.find((s, i) => s.d <= near.d * (i ? 1.22 : 1.1)) || near,
+      room: this.frame([...both(s => P(s * 330, -940, 580)), ...onBack(480)], 25 * rad, -.34, 40, pad.top + h * .12, Math.min(h * .4, pad.sheet)),
+      glass: this.frame([...onBack(490), ...onBack(-40), ...both(s => P(s * 330, 30, -330))], 24 * rad, 0, 36, pad.top, pad.bottom + h * .06),
+      over: this.frame([...onBack(490), ...onBack(-10)], 22 * rad, 0, 36, pad.top, pad.over),
+      lasso: this.frame([P(-30, 0, -330), P(270, 0, -330), P(-30, 0, 40), P(270, 0, 40)], 38 * rad, -.3, 40, pad.top, pad.bottom) };
+    this.cam = null; this.tween = null;
+  }
+  // which view, given what is going on
+  choose(game, whole, dt) {
+    this.glance = Math.max(0, (this.glance || 0) - dt);
+    if (game.state === 'attract') return 'room';
+    if (game.state === 'over') return 'over';
+    if (game.state === 'bonus' && !game.tilted) return 'glass';
+    if (this.glance > 0 && !this.calm) return 'lasso';
+    return whole ? 'whole' : 'play';
+  }
+  moveCamera(game, whole, dt, t) {
+    const name = this.choose(game, whole, dt), to = this.shots[name];
+    if (!this.cam) { this.cam = { pos: to.pos.clone(), mid: to.mid.clone(), fov: to.fov }; this.shot = name; }
+    if (name !== this.shot) { this.tween = { pos: this.cam.pos.clone(), mid: this.cam.mid.clone(), fov: this.cam.fov, t: 0, d: this.calm ? .001 : this.shot === 'room' ? 2 : name === 'glass' ? .9 : .7 }; this.shot = name; }
+    const c = this.cam, w = this.tween;
+    if (w) { w.t += dt / w.d; const u = Math.min(1, w.t), e = u * u * u * (u * (u * 6 - 15) + 10); c.pos.lerpVectors(w.pos, to.pos, e); c.mid.lerpVectors(w.mid, to.mid, e); c.fov = w.fov + (to.fov - w.fov) * e; if (u >= 1) this.tween = null; }
+    const cam = this.camera, k = 1 - Math.exp(-dt * 3.2), live = !this.calm && name === 'play' && game.balls.length; let bx = 0, bz = 0;
+    if (live) { for (const b of game.balls) { bx += b.x - OX; bz += b.y - OZ; } bx /= game.balls.length; bz /= game.balls.length; }
+    this.lean.x += (bx - this.lean.x) * k; this.lean.z += (bz - this.lean.z) * k;
+    // lean with the ball, breathe a little, and feel the knocks
+    this.jolt *= Math.exp(-dt * 14); const j = this.calm ? 0 : this.jolt, q = name === 'room' && !this.calm ? Math.sin(t * .16) * .16 : 0, off = c.pos.clone().sub(c.mid).applyAxisAngle(new THREE.Vector3(0, 1, 0), q);
+    cam.position.copy(c.mid).add(off); cam.position.x += this.lean.x * .13 + Math.sin(t * 71) * j; cam.position.y += Math.sin(t * 89) * j - this.lean.z * .03; cam.position.z += this.lean.z * .05;
+    if (!this.calm) { cam.position.x += Math.sin(t * .7) * 3; cam.position.y += Math.sin(t * .9) * 3; }
+    cam.fov = c.fov; cam.aspect = this.w / this.h; cam.updateProjectionMatrix(); cam.lookAt(c.mid.x + this.lean.x * .035, c.mid.y, c.mid.z + this.lean.z * .02);
+    cam.updateMatrixWorld(); const v = [-1, 1].map(s => new THREE.Vector3(s * 290, 52, 0).applyMatrix4(this.score.matrixWorld).project(cam)); this.scoreInView = v.every(p => Math.abs(p.x) < 1.02 && p.y < .97 && p.y > -1);
   }
 
   on(e) {
-    if (e.type === 'bumper') this.bumpers[e.i].k = 1;
-    if (e.type === 'sling') this.slings[e.i].userData.k = 1;
-    if (e.type === 'stand') this.stands[e.i].userData.k = 1;
+    const T3 = [C.red, C.yellow, C.sky], fire = [C.yellow, C.orange, C.cream];
+    if (e.type === 'bumper') { this.bumpers[e.i].k = 1; this.jolt += 2.2; this.burst(e.x, e.y, 26, 7, [T3[e.i], C.cream], 260); }
+    if (e.type === 'sling') { this.slings[e.i].userData.k = 1; this.jolt += 1.6; }
+    if (e.type === 'stand') { this.stands[e.i].userData.k = 1; this.burst(e.x, e.y, 16, 6, fire, 200); }
+    if (e.type === 'drop') this.burst(e.x, e.y, 14, 9, fire, 220);
+    if (e.type === 'clack' && e.v > 300) this.burst(e.x, e.y, 14, 5, [C.cream], 180);
+    if (e.type === 'score') this.pop(e.n, e.x, e.y);
     if (e.type === 'nudge') { this.shake.vx += e.dx * 260; this.shake.vz += e.dy * 260; }
-    if (['award', 'jackpot', 'stampede', 'knock'].includes(e.type)) this.party = 1.4;
+    if (e.type === 'jackpot') this.burst(T.saucer.x, T.saucer.y, 30, 70, [...T3, C.orange], 620);
+    if (e.type === 'stampede') { this.glance = 1.75; this.burst(T.saucer.x, T.saucer.y, 20, 40, fire, 420); }
+    if (['award', 'jackpot', 'stampede', 'knock'].includes(e.type)) this.party = e.type === 'stampede' ? 2.6 : 1.4;
   }
 
-  render(game, dt, message, best) {
+  render(game, dt, message, best, whole) {
     // balls
     while (this.balls.length < game.balls.length) { const m = new THREE.Mesh(this.ballGeo, this.ballMat); m.castShadow = true; this.table.add(m); this.balls.push(m); }
     this.balls.forEach((m, i) => { const b = game.balls[i]; m.visible = !!b; if (b) m.position.copy(V(b.x, b.y, b.held ? T.R - 7 : T.R)); });
@@ -213,17 +299,22 @@ class View {
     const pull = game.pull * 46; this.plunger.position.z = 1014 - OZ + pull; this.knob.position.z = 1150 - OZ + pull;
 
     // lamps
-    const state = game.lamps(), t = performance.now() / 1000; this.party = Math.max(0, (this.party || 0) - dt);
+    const state = game.lamps(), t = performance.now() / 1000, wild = this.party > 0 || game.multiball; this.party = Math.max(0, (this.party || 0) - dt);
     const fast = 1 - Math.exp(-dt * 26), a = this.lit.geometry.attributes.color, h = this.halo.geometry.attributes.color;
     Art.lamps.forEach((l, i) => {
       let v = state ? state[l.name] || 0 : this.calm ? .8 : Math.pow(Math.max(0, Math.sin(t * 2.4 - l.y * .012 + l.x * .004)), 2);
       if (this.party > 0 && !this.calm) v = Math.sin(t * 16 + i * 1.9) > 0 ? 1 : 0;
       const k = this.level[i] = (this.level[i] || 0) + (v - (this.level[i] || 0)) * fast, c = this.lampColor[i];
-      for (let j = 0; j < 4; j++) { a.setXYZW(i * 4 + j, 1, 1, 1, k); h.setXYZW(i * 4 + j, c.r, c.g, c.b, k * .38); }
+      for (let j = 0; j < 4; j++) { a.setXYZW(i * 4 + j, 1, 1, 1, k); h.setXYZW(i * 4 + j, c.r, c.g, c.b, k * .46); }
     });
     a.needsUpdate = h.needsUpdate = true;
     this.glass.material.color.setScalar(game.tilted ? .35 : 1);
     if (this.panel.update(dt, game.score, message, game.ball && game.state !== 'over' ? game.ball : 0, best)) this.panelTex.needsUpdate = true;
+
+    this.flash.intensity = this.calm ? 0 : this.party > 0 ? (Math.sin(t * 24) > 0 ? 5500 : 1200) : game.multiball ? 2600 + 2200 * Math.sin(t * 9) : 0;
+    this.flash.color.set(game.multiball && Math.sin(t * 4.5) > 0 ? '#ff5a3a' : '#ffb040');
+    this.room.update(t, dt, wild, this.calm, this.shot === 'room' ? 1 : .6);
+    this.shine += ((this.shot === 'room' || this.shot === 'lasso' ? 0 : .085) - this.shine) * Math.min(1, dt * 2.5); this.mirrorBack.children.forEach(m => { m.material.opacity = this.shine; }); this.moveEffects(game, dt);
 
     // the cabinet rocks when nudged
     const s = this.shake; if (this.calm) s.vx = s.vz = 0;
@@ -231,7 +322,9 @@ class View {
 
     // slow device: give up sharpness before smoothness
     this.slow = (this.slow || 0) * .98 + (dt > .024 ? .02 : 0);
+    if (this.slow > .6 && this.ratio <= 1 && this.sun.castShadow) { this.sun.castShadow = false; this.slow = 0; }
     if (this.slow > .6 && this.ratio > 1) { this.ratio = Math.max(1, this.ratio - .5); this.slow = 0; const c = this.r.domElement; this.r.setPixelRatio(this.ratio); this.r.setSize(c.clientWidth, c.clientHeight, false); }
+    this.moveCamera(game, whole, dt, t);
     this.r.render(this.scene, this.camera);
   }
 }
