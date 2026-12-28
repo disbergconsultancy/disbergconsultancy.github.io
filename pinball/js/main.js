@@ -1,0 +1,98 @@
+/* Comet Rodeo: input, the clock, and the bits of page around the table. */
+(function () {
+'use strict';
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('comet-rodeo.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('comet-rodeo.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
+const game = new Sim.Game(); let view, scores = store.get('scores', []), muted = store.get('muted', false), paused = false, message = 'Press start', until = 0, resting = 'Press start';
+if (!Array.isArray(scores)) scores = [];
+
+/* ----- page ----- */
+function showScores() {
+  for (const el of document.querySelectorAll('.scores')) {
+    el.textContent = '';
+    if (!scores.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No scores yet. The first one is yours.'; el.append(li); }
+    for (const s of scores) { const li = document.createElement('li'), b = document.createElement('b'), i = document.createElement('span'); b.textContent = s.name; i.textContent = Number(s.score).toLocaleString('en'); li.append(b, i); el.append(li); }
+  }
+}
+const best = () => (scores[0] ? scores[0].score : 0);
+function sheet(name) { for (const id of ['start', 'over', 'pause']) $(id).hidden = id !== name; document.body.classList.toggle('playing', !name); }
+function begin() { Sound.start(); saveScore(); paused = false; game.start(); sheet(null); $('table').focus({ preventScroll: true }); }
+let pending = null, overAt = -1e9;
+function saveScore() {
+  if (pending === null) return;
+  const name = ($('name').value.trim() || 'You').slice(0, 8); store.set('name', name);
+  scores.push({ name, score: pending }); scores.sort((a, b) => b.score - a.score); scores.length = Math.min(5, scores.length); store.set('scores', scores); pending = null; showScores();
+}
+function gameOver(score) {
+  const makes = score > 0 && (scores.length < 5 || score > scores[4].score);
+  $('final').textContent = score.toLocaleString('en'); $('verdict').textContent = makes ? (score > best() ? 'New best score' : 'You made the board') : 'Game over';
+  $('sign').hidden = !makes; $('name').value = store.get('name', ''); pending = makes ? score : null; $('live').textContent = `Game over. ${score} points.`;
+  sheet('over');
+  // wait a moment, so keys still being mashed do not end up in the name or start a new game
+  if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (!$('over').hidden) makes ? $('name').select() : $('again').focus({ preventScroll: true }); }, 900);
+  overAt = performance.now();
+}
+function pause(on) { if (on === paused || (on && game.state !== 'play' && game.state !== 'bonus')) return; paused = on; release(); Sound.rolling(0); sheet(on ? 'pause' : null); if (on) $('resume').focus({ preventScroll: true }); }
+function setMute(m) { muted = m; Sound.mute(m); store.set('muted', m); $('sound').setAttribute('aria-pressed', String(!m)); $('sound').textContent = m ? 'Sound off' : 'Sound on'; }
+
+/* ----- input: several keys or fingers can hold the same flipper ----- */
+const held = { l: new Set(), r: new Set(), p: new Set() };
+function hold(k, id, on) {
+  const s = held[k], was = s.size > 0; on ? s.add(id) : s.delete(id); const is = s.size > 0; if (was === is) return;
+  if (k === 'p') game.setPull(is); else game.flip(k === 'l' ? 0 : 1, is);
+}
+function release() { for (const k in held) { if (k === 'p' && held.p.size) game.pull = 0; for (const id of [...held[k]]) hold(k, id, false); } }
+const KEYS = { ArrowLeft: 'l', KeyZ: 'l', ShiftLeft: 'l', ArrowRight: 'r', Slash: 'r', KeyM: 'r', ShiftRight: 'r', Space: 'p', ArrowDown: 'p', Enter: 'p' };
+const NUDGE = { KeyA: [1, -.35], KeyD: [-1, -.35], ArrowUp: [0, -1], KeyW: [0, -1] };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') { if (e.code === 'Enter') { e.preventDefault(); begin(); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyS' && !e.repeat) return setMute(!muted);
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) return pause(!paused);
+  const k = KEYS[e.code], n = NUDGE[e.code]; if (!k && !n) return;
+  const sheetOpen = !document.body.classList.contains('playing');
+  if (sheetOpen) { if (k === 'p' && performance.now() - overAt > 900 && e.code !== 'ArrowDown' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY' && !e.repeat) { e.preventDefault(); paused ? pause(false) : begin(); } return; }
+  if (e.target.tagName === 'BUTTON' && k === 'p') e.target.blur();
+  e.preventDefault(); if (e.repeat) return; Sound.start(); if (k) hold(k, e.code, true); else game.nudge(...n);
+});
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) hold(k, e.code, false); });
+const table = $('table');
+table.addEventListener('pointerdown', e => {
+  if (!document.body.classList.contains('playing')) return; e.preventDefault(); Sound.start();
+  hold(e.clientX < innerWidth / 2 ? 'l' : 'r', e.pointerId, true);
+});
+$('launch').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); hold('p', e.pointerId, true); });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { for (const k in held) hold(k, e.pointerId, false); });
+$('nudge').addEventListener('pointerdown', e => { e.preventDefault(); game.nudge(Math.random() < .5 ? .5 : -.5, -1); });
+for (const id of ['table', 'launch', 'nudge']) for (const t of ['contextmenu', 'touchstart']) $(id).addEventListener(t, e => e.preventDefault(), { passive: false });
+$('go').onclick = begin; $('again').onclick = begin; $('resume').onclick = () => pause(false); $('restart').onclick = begin; $('halt').onclick = () => pause(!paused); $('sound').onclick = () => setMute(!muted);
+addEventListener('pagehide', saveScore);
+addEventListener('blur', () => { release(); pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+
+/* ----- the clock ----- */
+let lastT = 0, owed = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
+  if (!paused) { owed += dt; while (owed >= Sim.DT) { game.step(); owed -= Sim.DT; } }
+  for (const e of game.take()) {
+    Sound.play(e); view.on(e);
+    if (e.type === 'say') { message = e.text; until = now + e.hold * 1000; if (e.hold < 8) $('live').textContent = e.text; }
+    if (e.type === 'over') { resting = 'Game over'; gameOver(e.score); }
+  }
+  const lane = game.state === 'play' && game.laneBall() && !game.laneBall().auto;
+  $('launch').hidden = !lane; $('nudge').hidden = lane;
+  if (now > until) message = game.state === 'attract' ? 'Press start' : game.state === 'over' ? 'Game over' : lane ? 'Pull the plunger' : game.multiball ? 'Stampede: shoot the lasso' : game.stampedeLit ? 'Shoot the lasso' : '';
+  let v = 0; if (!paused) for (const b of game.balls) if (!b.held) v = Math.max(v, Math.hypot(b.vx, b.vy)); Sound.rolling(v);
+  view.render(game, dt, message, best());
+}
+function fit() { const w = innerWidth, h = innerHeight, touch = matchMedia('(pointer: coarse)').matches; const safe = parseFloat(getComputedStyle($('live')).paddingBottom) || 0;
+  view.resize(w, h, { top: w < 1000 ? $('halt').getBoundingClientRect().bottom + 6 : 14, bottom: (touch ? 78 : 10) + safe }); }
+
+showScores(); setMute(muted); sheet('start');
+Promise.all(['400 40px Shrikhand', '400 40px "Bowlby One"', '500 16px Rubik'].map(f => document.fonts.load(f))).catch(() => {}).then(() => {
+  try { view = new View(table, calm); } catch (e) { console.error(e); $('start').hidden = true; $('nogl').hidden = false; return; }
+  fit(); addEventListener('resize', fit); document.body.classList.add('ready'); requestAnimationFrame(frame);
+  window.cometRodeo = { game, view };
+});
+})();
