@@ -38,6 +38,7 @@ function neighbour(title, a, b, c3, motif) {
 }
 const fish = (g, x, y, k) => { g.save(); g.translate(x, y); g.scale(k, k); g.lineWidth = 6; g.strokeStyle = C.plum; path(g, [[-60, 0], [-120, -48], [-104, 0], [-120, 48]]); g.fillStyle = C.orange; g.fill(); g.stroke(); g.beginPath(); g.ellipse(0, 0, 80, 52, 0, 0, 7); g.fillStyle = C.yellow; g.fill(); g.stroke(); disc(g, 40, -12, 14, '#fff'); g.stroke(); disc(g, 44, -12, 6, C.plum); g.beginPath(); g.arc(58, 14, 16, 1.4, 3.1); g.stroke(); for (let i = 0; i < 3; i++) { disc(g, 105 + i * 14, -30 - i * 34, 8 + i * 4); g.strokeStyle = C.cream; g.stroke(); } g.restore(); };
 const train = (g, x, y, k) => { g.save(); g.translate(x, y); g.scale(k, k); g.lineWidth = 6; g.strokeStyle = C.plum; for (const [px, py, w, h, c] of [[-110, -80, 90, 100, C.red], [-20, -44, 120, 64, C.orange], [54, -92, 26, 50, C.plum], [-120, -96, 110, 18, C.plum]]) { g.fillStyle = c; g.fillRect(px, py, w, h); g.strokeRect(px, py, w, h); } g.fillStyle = C.yellow; g.fillRect(-90, -62, 46, 34); g.strokeRect(-90, -62, 46, 34); for (const wx of [-86, -30, 26, 78]) { disc(g, wx, 32, 24, C.cream); g.stroke(); disc(g, wx, 32, 7, C.plum); } for (const [cx, cy, r] of [[60, -116, 16], [32, -138, 22], [-8, -150, 28]]) disc(g, cx, cy, r, C.cream); g.restore(); };
+function flank(a, b, c3) { const [c, g] = canvas(1024, 384); g.fillStyle = a; g.fillRect(0, 0, 1024, 384); g.globalAlpha = .5; rays(g, 250, 210, 1200, 26, b); g.globalAlpha = 1; for (const [x, r] of [[250, 130], [560, 60], [740, 42], [880, 28]]) { star(g, x, 200, r, 5, .45); g.fillStyle = c3; g.fill(); star(g, x, 200, r * .6, 5, .45); g.fillStyle = b; g.fill(); } g.fillStyle = c3; g.fillRect(0, 0, 1024, 14); g.fillRect(0, 352, 1024, 14); return c; }
 function jukebox() {
   const [c, g] = canvas(512, 800), arch = (m, col) => { g.beginPath(); g.moveTo(m, 800); g.lineTo(m, 256); g.arc(256, 256, 256 - m, Math.PI, 0); g.lineTo(512 - m, 800); g.closePath(); g.fillStyle = col; g.fill(); };
   arch(0, '#5a2320'); arch(16, C.yellow); arch(40, C.red); arch(62, C.yellow); arch(74, '#2f8f94'); arch(98, '#2b0f27');
@@ -75,10 +76,10 @@ class Room {
     this.bulbs = []; for (let i = 0; i < 17; i++) { const x = -1700 + i * 212, u = (i % 4) / 4, y = hi + 70 - Math.sin(u * Math.PI) * 80; const b = plane(150, 150, glow(i % 2 ? '#ffcf50' : '#ff7a4a', .8), x, y, WALL + 90); this.bulbs.push(b); bar(16, 20, 16, x, y, WALL + 80, new THREE.MeshBasicMaterial({ color: '#fff0c0' })); }
 
     // the row of machines
-    this.others = []; const door = flat(tex(Art.door()), { color: '#8f7d84' });
+    const flanks = [flank('#15405a', '#1f5f78', '#d98a3a'), flank('#5e1b33', '#7d2a3c', '#d9a53a')].map(c => tex(c)); this.others = []; const door = flat(tex(Art.door()), { color: '#8f7d84' });
     const pairs = [neighbour('Deep Dive', '#1a5f86', '#35b7b5', C.orange, fish), neighbour('Night Mail', '#8e2440', '#f47b20', C.yellow, train)].map(p => p.map(c => tex(c)));
     [[-820, 0], [820, 1], [-1640, 1]].forEach(([x, k]) => {
-      const m = new THREE.Group(); m.position.x = x; g.add(m); const [frontC, sideC] = k ? ['#5e1b33', '#321022'] : ['#18485f', '#0f2433'], sideM = new THREE.MeshBasicMaterial({ color: sideC }), body = [sideM, sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM], edge = new THREE.MeshBasicMaterial({ color: '#8b7a78' });
+      const m = new THREE.Group(); m.position.x = x; g.add(m); const [frontC, sideC] = k ? ['#5e1b33', '#8a8088'] : ['#18485f', '#8a8088'], sideM = flat(flanks[k], { color: sideC }), body = [sideM, sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM], edge = new THREE.MeshBasicMaterial({ color: '#8b7a78' });
       const box = (w, h, d, px, y, z, mt, to = m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(px, y, z); to.add(b); };
       box(620, 400, 1160, 0, -170, 10, body); for (const s of [-1, 1]) { box(18, 12, 1170, s * 301, 36, 10, edge); for (const z of [-520, 560]) box(34, 600, 34, s * 285, -660, z, edge); } box(620, 12, 40, 0, 36, 590, edge);
       const dr = new THREE.Mesh(new THREE.PlaneGeometry(330, 242), door); dr.position.set(0, -170, 592); m.add(dr);
@@ -91,6 +92,15 @@ class Room {
     // jukebox
     const jb = new THREE.MeshBasicMaterial({ map: tex(jukebox()), transparent: true }); bar(500, 640, 300, 1720, FLOOR + 320, -1180, dark); this.juke = plane(620, 970, jb, 1720, FLOOR + 485, -1020); this.jukeGlow = plane(1500, 1700, glow('#ffb040', .3), 1720, FLOOR + 560, -1010);
 
+    // fittings overhead that only the ball can see, in its reflection
+    const lampOver = (w, d, x, y, z, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * .86, k * .62) })); m.position.set(x, y, z); m.layers.set(1); g.add(m); };
+    lampOver(190, 190, -260, 1160, -120, 13); for (const [x, z] of [[430, -200], [430, 420], [-430, 560]]) lampOver(80, 420, x, 1120, z, 4.5);
+    // and a pale vaulted ceiling, brighter towards the window: this is what makes steel look like steel
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1480, 32, 14, 0, 6.2832, 0, 1.2), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main() { p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 p; void main() { float beam = smoothstep(.0, .12, abs(fract(p.x * 3.5 + .5) - .5) - .06); vec3 c = mix(vec3(.62, .60, .60), vec3(1.05, .82, .60), smoothstep(.2, -.9, p.z)); gl_FragColor = vec4(c * mix(.72, 1., beam) * mix(.3, 1., smoothstep(.34, .75, p.y)) * .8, 1.); }' })); dome.layers.set(1); g.add(dome);
+
+    // fireworks over the desert
+    const fw = this.fw = { n: 260, i: 0, p: [] }, fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(fw.n * 3).fill(-9999), 3)); fg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(fw.n * 3), 3)); fw.m = new THREE.Points(fg, new THREE.PointsMaterial({ map: glowMap, size: 90, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); fw.m.frustumCulled = false; g.add(fw.m); for (let i = 0; i < fw.n; i++) fw.p.push({ l: 0 }); this.shells = 0; this.nextShell = 0;
+
     // dust in the lamplight
     const n = 90, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) pos.set([(Math.random() - .5) * 1700, Math.random() * 1000 + 40, (Math.random() - .5) * 1900], i * 3);
     const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: glowMap, size: 9, color: '#ffd9a0', transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(this.dust);
@@ -98,10 +108,15 @@ class Room {
   update(t, dt, wild, calm, light) {
     if (calm) return;
     this.light = (this.light || 1) + (light - (this.light || 1)) * Math.min(1, dt * 2);
-    const buzz = Math.sin(t * 41) * Math.sin(t * 2.3) > .93 ? .55 : 1; this.sign.material.color.setScalar(buzz); this.signGlow.material.opacity = .16 * buzz;
+    const buzz = Math.sin(t * 41) * Math.sin(t * 2.3) > .93 ? .55 : 1; this.sign.material.color.setScalar(buzz * 1.9); this.signGlow.material.opacity = .16 * buzz;
     this.bulbs.forEach((b, i) => { b.material.opacity = wild ? (Math.sin(t * 12 + i * 2.1) > 0 ? 1 : .15) : .72 + .1 * Math.sin(t * 1.4 + i * 1.7); });
     this.others.forEach(o => { const v = .8 + .14 * Math.sin(t * 1.1 + o.p) + (Math.sin(t * 7.3 + o.p * 3) * Math.sin(t * .63 + o.p) > .8 ? .2 : 0); o.glass.material.color.setScalar(Math.min(1, v)); o.top.material.color.setScalar(v * .72 * this.light); o.haze.material.opacity = .2 * v; });
     this.jukeGlow.material.opacity = .26 + .1 * Math.sin(t * 3.2); this.dust.position.set(Math.sin(t * .11) * 60, Math.sin(t * .17) * 40, Math.cos(t * .09) * 60);
+    if (this.shells > 0 && t > this.nextShell) {
+      this.shells--; this.nextShell = t + .28 + Math.random() * .3; const x = (Math.random() - .5) * 2600, y = 900 + Math.random() * 900, c = new THREE.Color([C.red, C.yellow, C.sky, C.orange, C.cream][Math.floor(Math.random() * 5)]).multiplyScalar(2.4);
+      for (let i = 0; i < 52; i++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, q = Math.sqrt(1 - u * u), v = 620 + Math.random() * 160; Object.assign(this.fw.p[this.fw.i = (this.fw.i + 1) % this.fw.n], { l: 1, x, y, z: -3700, vx: Math.cos(a) * q * v, vy: u * v, vz: Math.sin(a) * q * v * .3, c }); }
+    }
+    { const P = this.fw.m.geometry.attributes.position, K = this.fw.m.geometry.attributes.color; this.fw.p.forEach((s, i) => { if (s.l <= 0) return; s.l -= dt * .75; s.vx *= 1 - dt * 1.5; s.vy = s.vy * (1 - dt * 1.5) - 260 * dt; s.x += s.vx * dt; s.y += s.vy * dt; const l = Math.max(0, s.l); P.setXYZ(i, s.x, l ? s.y : -9999, s.z); K.setXYZ(i, s.c.r * l, s.c.g * l, s.c.b * l); }); P.needsUpdate = K.needsUpdate = true; }
     for (const c of this.comets) {
       const u = c.userData; if (!c.visible) { u.wait -= dt * (wild ? 14 : 1); if (u.wait <= 0) { c.visible = true; u.x = -2600 + Math.random() * 3600; u.y = 1500 + Math.random() * 900; u.l = 0; c.rotation.z = -.42; } continue; }
       u.l += dt; c.position.set(u.x + u.l * 1900, u.y - u.l * 850, -4100); c.material.opacity = Math.sin(Math.min(1, u.l / 1.1) * Math.PI); if (u.l > 1.1) { c.visible = false; u.wait = 5 + Math.random() * 14; }

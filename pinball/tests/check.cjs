@@ -36,14 +36,14 @@ for (const side of [0, 1]) for (let d = 0; d < 700; d += 2) {
   if (!b || at < 5 || at > 95) continue;
   g.take(); g.flip(side, true);
   let first = 'nothing';
-  for (let i = 0; i < 900 && first === 'nothing'; i++) {
+  for (let i = 0; i < 1500 && first === 'nothing'; i++) {
     g.step();
-    const e = g.take().find(e => ['bumper', 'drop', 'stand', 'spin', 'saucer', 'lane'].includes(e.type));
-    if (e) first = e.type === 'stand' && e.i === 3 ? 'spinTarget' : e.type;
+    const e = g.take().find(e => ['bumper', 'drop', 'stand', 'spin', 'saucer', 'lane', 'ramp', 'rampFail'].includes(e.type));
+    if (e) first = e.type === 'stand' && e.i === 3 ? 'spinTarget' : e.type === 'ramp' ? e.name : e.type;
   }
   const k = (side ? 'right ' : 'left ') + first; shots[k] = (shots[k] || 0) + 1;
 }
-for (const k of ['left drop', 'left saucer', 'left stand', 'right drop', 'right spin', 'right spinTarget']) ok(shots[k] > 1, `no such shot: ${k}`);
+for (const k of ['left drop', 'left saucer', 'left stand', 'left canyon', 'right comet', 'right drop', 'right spin', 'right spinTarget']) ok(shots[k] > 1, `no such shot: ${k}`);
 
 // 4. Stampede: bank, lasso, three balls, jackpot, and back to one
 {
@@ -59,7 +59,25 @@ for (const k of ['left drop', 'left saucer', 'left stand', 'right drop', 'right 
   ok(!g.multiball, 'Stampede never ends');
 }
 
-// 5. whole games
+// 5. the other adventures, and High noon at the end of them
+{
+  const g = new Game(rand); g.start(); g.launched = true; const run = n => { for (let i = 0; i < n; i++) g.step(); };
+  const b = g.balls[0], park = () => Object.assign(b, { x: 30, y: 700, vx: 0, vy: 0, auto: false, held: true });
+  Object.assign(b, { x: 363, y: 470, vx: 0, vy: -500, auto: false }); run(900);
+  ok(!b.rail && g.ramps === 0, 'a weak ramp shot should roll back');
+  Object.assign(b, { x: 363, y: 470, vx: 0, vy: -1500 }); run(120); ok(b.rail, 'no way on to the ramp'); let n = 0; while (b.rail && n++ < 5000) g.step();
+  ok(g.ramps === 1 && b.x > 400 && b.y > 740, `the ramp should end in the right inlane, not ${b.x | 0},${b.y | 0}`);
+  Object.assign(b, { x: 260, y: 505, vx: 0, vy: -1500 }); n = 0; run(100); ok(b.rail, 'no way on to the comet trail'); while (b.rail && n++ < 5000) g.step();
+  ok(b.x < 100 && b.y > 740 && g.lanes.filter(Boolean).length === 1, `the comet trail should end in the left inlane with a letter, not ${b.x | 0},${b.y | 0}`);
+  Object.assign(b, { held: true, x: T.saucer.x, y: T.saucer.y }); b.held = false; g.capture(b); n = 0; run(1000); ok(b.rail, 'the lasso kicker does not fire'); while (b.rail && n++ < 6000) g.step(); ok(b.x < 100 && b.y > 740, 'the kicker rail should end in the left inlane');
+  park(); g.rampMade('canyon'); g.rampMade('canyon'); ok(g.bull.up, 'three ramps do not wake the bull'); run(600); ok(g.bullSolid.live, 'the bull is not solid');
+  for (let i = 0; i < 5; i++) { g.bullHit(); run(200); } ok(g.done.bull && !g.bull.up, 'the bull cannot be tamed');
+  g.shower(6); run(3000); ok(g.meteors.length > 0, 'no meteors'); { const m = g.meteors.find(m => m.t > .8), n = g.score; Object.assign(b, { x: m.x, y: m.y }); run(2); ok(g.score >= n + 3000, 'a meteor stone cannot be picked up'); park(); } run(5000); ok(g.done.meteor, 'the shower never ends');
+  g.finish('stampede'); ok(g.noonLit, 'High noon does not light'); b.held = false; g.capture(b); ok(g.noon, 'High noon does not start'); run(5000);
+  ok(g.balls.length === 3 && g.bull.up && g.meteorT > 0, 'High noon is missing something');
+}
+
+// 6. whole games
 const seen = {}, scores = [], times = [], stuck = [];
 for (let n = 0; n < N; n++) {
   const g = new Game(rand); g.start();
@@ -82,7 +100,7 @@ for (let n = 0; n < N; n++) {
   }
   ok(g.state === 'over', `game ${n} never ended: ${g.state}, balls ${JSON.stringify(g.balls)}, queue ${g.queue}, pull ${g.pull}`); scores.push(g.score); times.push(t / 1000);
 }
-for (const k of ['bumper', 'sling', 'drop', 'stand', 'spin', 'lane', 'saucer', 'saved', 'gate', 'award'])
+for (const k of ['bumper', 'sling', 'drop', 'stand', 'spin', 'lane', 'saucer', 'saved', 'gate', 'award', 'ramp', 'combo'])
   ok(seen[k], `no ${k} in ${N} games`);
 ok(stuck.length < N / 4, `ball stuck too often: ${stuck.length} times, e.g. ${stuck.slice(0, 5).join(' / ')}`);
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Comet Rodeo pinball</title>
-<meta name="claude:search" content="A classic 1960s style pinball machine, playable in the browser in 3D. Flip, nudge and plunge a steel ball round a space-western table with pop bumpers, drop targets, a spinner, slingshots and three-ball multiball. The machine stands in a dim desert saloon at dusk, with a jukebox and other machines glowing nearby. Red cabinet, teal playfield, score reels and chimes. Arcade game, flipper, pinball table.">
+<meta name="claude:search" content="A classic 1960s style pinball machine, playable in the browser in 3D. Flip, nudge and plunge a steel ball round a space-western table with pop bumpers, drop targets, a ramp, a pop-up bull, a spinner, slingshots, meteor showers and three-ball multiball. The machine stands in a dim desert saloon at dusk, with a jukebox and other machines glowing nearby. Red cabinet, teal playfield, score reels and chimes. Arcade game, flipper, pinball table.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#160a18">
 <style>
@@ -64,13 +64,17 @@ input{font:400 18px/1 "Bowlby One",sans-serif;width:150px;height:46px;border:3px
   <details><summary>How to score</summary>
     <ul class="how">
       <li><b>R-O-D-E-O targets</b>Drop all five, then shoot the lasso for three-ball Stampede.</li>
-      <li><b>C-O-M-E-T lanes</b>Raise the bonus to 2, 3, then 5 times. Flippers move the lit letters.</li>
+      <li><b>Comet trail ramp</b>Each run spots a C-O-M-E-T letter and rides the rail to the left flipper.</li>
+      <li><b>Canyon run ramp</b>Three runs wake the bull. Hit it five times to tame it.</li>
+      <li><b>C-O-M-E-T lanes</b>Raise the bonus and bring a meteor shower, as do 25 spins of the spinner. Roll over the stones to grab them.</li>
+      <li><b>High noon</b>Finish Stampede, the bull and the meteors, then shoot the lasso. Everything triples.</li>
+      <li><b>Combos</b>Chain the ramps, the orbit and the lasso within six seconds.</li>
       <li><b>Bullseyes</b>Each lights a bumper. All three light the outlane rescue.</li>
       <li><b>Plunger</b>Land in the blinking lane for 10,000.</li>
     </ul>
   </details>
 </section>
-<section class="sheet" id="pause" hidden><h2>Paused</h2><div class="row"><button class="big" id="resume">Resume</button><button id="restart">New game</button></div><div class="row" style="margin-top:14px"><button id="view">View: close up</button><button id="music" aria-pressed="true">Jukebox on</button></div></section>
+<section class="sheet" id="pause" hidden><h2>Paused</h2><div class="row"><button class="big" id="resume">Resume</button><button id="restart">New game</button></div><div class="row" style="margin-top:14px"><button id="view">View: follow the ball</button><button id="music" aria-pressed="true">Jukebox on</button></div></section>
 <section class="sheet" id="over" hidden>
   <h2 id="verdict">Game over</h2><p id="final">0</p>
   <label id="sign">Your name <input id="name" maxlength="8" autocomplete="off" spellcheck="false"></label>
@@ -85,6 +89,9 @@ input{font:400 18px/1 "Bowlby One",sans-serif;width:150px;height:46px;border:3px
 <script src="js/art.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/room.js"></script>
+<script src="js/steel.js"></script>
+<script src="js/post.js"></script>
+<script src="js/toys.js"></script>
 <script src="js/view.js"></script>
 <script src="js/main.js"></script>
 </body>

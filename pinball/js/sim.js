@@ -25,7 +25,7 @@ const T = {
   dividers: [150, 194, 238, 282, 326, 370],
   lanes: [0, 1, 2, 3, 4].map(i => ({ x: 172 + 44 * i, y: 131 })),
   bumpers: [{ x: 225, y: 240 }, { x: 345, y: 240 }, { x: 285, y: 335 }].map(b => ({ ...b, r: 32 })),
-  bankBlock: [[64, 330], [218, 390], [222, 398], [92, 445], [64, 420]],
+  bankBlock: [[64, 330], [218, 384], [288, 412], [285, 424], [235, 424], [222, 398], [92, 445], [64, 420]],
   bank: { a: [92, 447], b: [220, 401], n: 5 },
   saucer: { x: 455, y: 358 },
   saucerCup: [[495, 303], [438, 337], ...arc(455, 358, 23, 200, 180, 2)],
@@ -37,6 +37,14 @@ const T = {
   slingL: [[106, 745], [106, 842], [154, 870]],
   flipper: { y: 930, xl: 159, xr: mx(159), len: 75, r1: 11, r2: 7, rest: 0.489, up: -0.53 },
   laneWall: { x: 495, y0: 303, y1: 1080 },
+  // wire rails over the table; way-points are x, y, height. Two start as ramps you shoot, one at the kicker under the lasso
+  rails: {
+    canyon: { mouth: 442, x0: 338, x1: 388, via: [[363, 446, 0], [364, 404, 22], [367, 350, 48], [376, 288, 68], [396, 236, 80], [430, 212, 84], [460, 236, 81], [471, 290, 75], [472, 400, 65], [471, 520, 55], [467, 640, 45], [456, 716, 37], [438, 762, 29], [424, 790, 20]] },
+    comet: { mouth: 482, x0: 235, x1: 285, via: [[260, 486, 0], [260, 444, 22], [259, 392, 48], [252, 330, 72], [228, 268, 88], [180, 222, 96], [124, 214, 95], [74, 246, 89], [46, 310, 81], [36, 400, 71], [35, 520, 59], [39, 640, 47], [50, 716, 38], [68, 762, 29], [82, 790, 20]] },
+    lasso: { joins: 'comet', via: [[455, 358, 0], [453, 350, 60], [440, 330, 104], [404, 296, 122], [340, 262, 124], [270, 232, 117], [205, 216, 106], [160, 215, 99], [124, 214, 95]] },
+  },
+  bull: { x: 253, y: 616, r: 31 },
+  craters: [[140, 520], [112, 650], [178, 668], [328, 672], [392, 640], [430, 590], [313, 470], [180, 480], [150, 590]],
   gateRight: { a: [497, 300], b: [533.6, 240] },
   gateLeft: { a: [95, 86], b: [150, 105] },
 };
@@ -55,6 +63,25 @@ function split(line, n, side) {
 }
 T.dropFaces = split(T.bank, 5, -1);
 T.standFaces = split(T.standups, 3, -1);
+
+// smooth each rail's way-points into one line, measured along its length
+for (const [name, rail] of Object.entries(T.rails)) {
+  const v = rail.via, out = []; let len = 0;
+  for (let i = 0; i < v.length - 1; i++) for (let j = 0; j < 12; j++) {
+    const a = v[Math.max(0, i - 1)], b = v[i], c = v[i + 1], d = v[Math.min(v.length - 1, i + 2)], t = j / 12;
+    out.push(b.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
+  }
+  out.push(v[v.length - 1]);
+  rail.name = name; rail.pts = out.map((p, i) => { if (i) len += Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]); return [...p, len]; });
+  rail.len = len; rail.crest = rail.pts.reduce((m, p) => (p[2] > m[2] ? p : m))[3];
+}
+T.ramps = [T.rails.canyon, T.rails.comet];
+T.rails.lasso.at = T.rails.comet.pts.reduce((m, p) => (Math.hypot(p[0] - 124, p[1] - 214) < Math.hypot(m[0] - 124, m[1] - 214) ? p : m))[3];
+function onRail(rail, s) {
+  const P = rail.pts; let i = 1; while (i < P.length - 1 && P[i][3] < s) i++;
+  const a = P[i - 1], b = P[i], l = b[3] - a[3], k = (s - a[3]) / l;
+  return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, h: a[2] + (b[2] - a[2]) * k, dx: (b[0] - a[0]) / l, dy: (b[1] - a[1]) / l, dh: (b[2] - a[2]) / l };
+}
 
 /* Every solid thing is a line with a thickness, or a circle.
    e: bounce, mu: grip, on: what to do on contact. */
@@ -96,25 +123,31 @@ function buildSolids() {
   T.standFaces.forEach((d, i) => line(d.a, d.b, { r: 6, e: .55, on: 'stand', i }));
   line(T.leftTarget.a, T.leftTarget.b, { r: 6, e: .55, on: 'spinTarget' });
 
+  // the ramp's side walls at floor level; balls from above roll off its back
+  poly([[338, 446], [341, 380], [363, 361], [385, 380], [388, 446]], { r: 2, e: .3 });
+  poly([[235, 486], [235, 420]], { r: 2, e: .3 }); poly([[285, 486], [286, 412]], { r: 2, e: .3 });
+  post(T.bull.x, T.bull.y, T.bull.r, { on: 'bull', e: .6, live: false });
+  const bull = s[s.length - 1];
+
   // one-way gates: n points at the side that is blocked
   const gate = (g, sx) => {
     const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1], l = Math.hypot(dx, dy);
     line(g.a, g.b, { r: 1, e: .4, gate: true, nx: sx * dy / l, ny: -sx * dx / l, id: g === T.gateLeft ? 1 : 2 });
   };
   gate(T.gateRight, 1); gate(T.gateLeft, 1);
-  return { solids: s, drops };
+  return { solids: s, drops, bull };
 }
 
 /* ---------- the game ---------- */
 
-const BALLS = 3, REPLAY = 250000;
+const BALLS = 3, REPLAY = 500000;
 const COMET = 'COMET', RODEO = 'RODEO', MULTS = [1, 2, 3, 5];
 
 class Game {
   constructor(rand = Math.random) {
     this.rand = rand;
     const g = buildSolids();
-    this.solids = g.solids; this.dropSolids = g.drops;
+    this.solids = g.solids; this.dropSolids = g.drops; this.bullSolid = g.bull;
     this.flippers = ['l', 'r'].map((side, i) => ({
       side, sign: i ? -1 : 1, x: i ? T.flipper.xr : T.flipper.xl, y: T.flipper.y,
       th: T.flipper.rest, om: 0, on: false,
@@ -133,7 +166,7 @@ class Game {
 
   resetPlayer() {
     this.score = 0; this.replayed = false; this.extraBalls = 0;
-    this.stampedes = 0; this.stampedeLit = false; this.extraLit = false; this.extraGiven = false;
+    this.stampedes = 0; this.done = { stampede: false, bull: false, meteor: false }; this.noonLit = false; this.ramps = 0; this.spins = 0; this.stampedeLit = false; this.extraLit = false; this.extraGiven = false;
     this.lit = { stand: [false, false, false], rescue: false };
     this.resetBall();
   }
@@ -142,7 +175,8 @@ class Game {
     this.drops = [false, false, false, false, false];
     this.dropSolids.forEach(d => d.live = true);
     this.bonus = 1; this.mult = 0; this.spinLit = 0;
-    this.multiball = false; this.saveT = 0; this.queue = 0;
+    this.multiball = false; this.noon = false; this.saveT = 0; this.queue = 0; this.combo = 0; this.comboT = 0;
+    this.bull = { up: false, h: 0, hits: 0, t: 0 }; this.bullSolid.live = false; this.meteorT = 0; this.nextMeteor = 0; this.meteors = [];
     this.tilted = false; this.tiltMeter = 0; this.warnings = 0; this.resetting = false;
     this.skill = -1; this.launched = false; this.held = null;
   }
@@ -202,13 +236,81 @@ class Game {
   /* ----- scoring ----- */
   add(n) {
     if (this.tilted || this.state === 'over') return;
-    n *= this.multiball ? 2 : 1; this.score += n;
+    n *= this.noon ? 3 : this.multiball ? 2 : 1; this.score += n;
     if (n >= 1000) this.emit('score', { n });
     if (!this.replayed && this.score >= REPLAY) {
       this.replayed = true; this.extraBalls++;
-      this.emit('knock'); this.say('Extra ball for 250,000', 3);
+      this.emit('knock'); this.say('Extra ball for 500,000', 3);
     }
   }
+  /* ----- the big shots: orbit, ramp and lasso. Chain them within six seconds for combos ----- */
+  shot(name) {
+    this.played(); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 6;
+    if (this.combo > 1) { this.add(3000 * this.combo); this.say(`${this.combo}-way combo`, 1.8); this.emit('combo', { n: this.combo }); }
+    return this.combo > 1;
+  }
+  rampMade(name) {
+    if (this.tilted) return;
+    this.emit('ramp', { name });
+    if (name === 'comet') {
+      // the comet trail spots a letter in the lanes
+      const chained = this.shot('comet'), i = this.lanes.indexOf(false); this.add(this.multiball ? 8000 : 3000);
+      if (!chained) this.say(this.multiball ? 'Comet jackpot' : `Comet trail spots ${'COMET'[i]}`, 1.6);
+      this.spot(i); return;
+    } this.addBonus(2); const chained = this.shot('ramp');
+    this.add(this.multiball ? 10000 : 5000);
+    if (this.multiball) { if (!chained) this.say('Canyon jackpot', 1.5); return; }
+    if (this.bull.up || this.done.bull) { if (!chained) this.say('Canyon run 5,000', 1.5); return; }
+    this.ramps++;
+    if (this.ramps >= 3) { this.ramps = 0; this.bullRide(30); }
+    else this.say(this.ramps === 1 ? 'Two more wake the bull' : 'One more wakes the bull', 2.2);
+  }
+  bullRide(t) {
+    this.bull = { up: true, h: this.bull.h, hits: 0, t }; this.emit('bullUp'); this.say('Hit the bull', 3);
+  }
+  bullHit() {
+    const b = this.bull; if (this.t - (b.last || -1) < .12) return;
+    b.last = this.t; b.hits++; this.add(3000 * b.hits); this.emit('bullHit', { n: b.hits });
+    if (b.hits < 5) { this.say(`${5 - b.hits} more to tame it`, 1.6); return; }
+    this.add(40000); this.say('Bull tamed', 3); this.emit('tamed'); this.bullDown(); this.finish('bull');
+    if (this.noon) this.after(4, () => { if (this.noon) this.bullRide(60); });
+  }
+  bullDown() { this.bull.up = false; this.bullSolid.live = false; this.emit('bullDown'); }
+  shower(t) { this.meteorT = Math.max(this.meteorT, t); this.nextMeteor = this.t + .6; this.say('Meteor shower: grab the stones', 3); this.emit('shower'); }
+  // each of the three adventures finished lights one star; all three light High noon at the lasso
+  finish(name) {
+    if (this.noon || this.done[name]) return;
+    this.done[name] = true; this.emit('award');
+    if (Object.values(this.done).every(Boolean)) { this.noonLit = true; this.after(1.5, () => this.say('High noon is lit at the lasso', 4)); }
+  }
+  moveModes() {
+    if (this.comboT > 0) this.comboT = Math.max(0, this.comboT - DT);
+    const b = this.bull, X = T.bull;
+    if (b.up) {
+      b.t -= DT;
+      // it only comes up solid once nothing is on top of it
+      if (!this.bullSolid.live && !this.balls.some(o => !o.rail && Math.hypot(o.x - X.x, o.y - X.y) < X.r + R + 2)) this.bullSolid.live = true;
+      if (b.t <= 0) { this.say('The bull got away', 2); this.bullDown(); }
+    }
+    b.h += Math.max(-DT * 3, Math.min(DT * 3, (this.bullSolid.live ? 1 : b.up ? .15 : 0) - b.h));
+    if (this.meteorT > 0) {
+      this.meteorT -= DT;
+      if (this.t > this.nextMeteor && this.meteors.length < 5) {
+        this.nextMeteor = this.t + (this.noon ? 1 : 1.7);
+        const free = T.craters.filter(c => !this.meteors.some(m => m.x === c[0] && m.y === c[1])), c = free[Math.floor(this.rand() * free.length)];
+        this.meteors.push({ x: c[0], y: c[1], t: 0 }); this.emit('fall', { x: c[0], y: c[1] });
+      }
+      if (this.meteorT <= 0) { this.meteorT = 0; this.finish('meteor'); if (!this.noon) this.say('The sky is clear', 2); }
+    }
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const m = this.meteors[i]; m.t += DT;
+      if (m.t > .8 && m.t - DT <= .8) this.emit('impact', { x: m.x, y: m.y });
+      const hit = m.t > .8 && this.balls.some(o => !o.rail && Math.hypot(o.x - m.x, o.y - m.y) < 27);
+      if (hit) { this.cur = m; this.add(3000); this.addBonus(); this.emit('grab', { x: m.x, y: m.y }); this.cur = null; }
+      if (hit || m.t > 14 || this.tilted) this.meteors.splice(i, 1);
+    }
+  }
+
   addBonus(n = 1) { this.bonus = Math.min(19, this.bonus + n); }
   played() { if (this.skill >= 0) this.skill = -1; }
 
@@ -218,6 +320,8 @@ class Game {
       const lit = this.lit.stand[s.i];
       this.played(); this.add(lit ? 1000 : 100);
       this.emit('bumper', { i: s.i, lit });
+    } else if (s.on === 'bull') {
+      this.played(); this.bullHit();
     } else if (s.on === 'sling') {
       this.add(10); this.emit('sling', { i: s.i });
     } else if (s.on === 'drop') {
@@ -256,27 +360,34 @@ class Game {
     this.emit('lane', { i });
     if (this.skill === i) { this.add(10000); this.say('Skill shot 10,000', 2.5); this.emit('award'); }
     this.skill = -1;
-    this.add(500);
+    this.add(500); this.spot(i);
+  }
+  spot(i) {
     if (!this.lanes[i]) { this.lanes[i] = true; this.addBonus(); }
     if (this.lanes.every(Boolean)) {
       this.lanes.fill(false); this.add(3000); this.emit('award');
       if (this.mult < 3) { this.mult++; this.say(`Bonus times ${MULTS[this.mult]}`, 2.5); }
       else this.say('C-O-M-E-T 3,000');
+      this.after(1.2, () => { if (this.state === 'play' && !this.tilted) this.shower(20); });
       if (this.mult === 3 && !this.extraGiven) { this.extraGiven = this.extraLit = true; this.say('Lasso is lit for extra ball', 3); }
     }
   }
 
   capture(b) {
     b.held = true; b.vx = b.vy = 0; b.x = T.saucer.x; b.y = T.saucer.y;
-    this.played(); this.emit('saucer');
+    this.emit('saucer');
     let wait = .9;
     if (!this.tilted) {
-      this.addBonus();
-      if (this.multiball) { this.add(25000); this.say('Jackpot 50,000', 2.5); this.emit('jackpot'); }
+      this.addBonus(); this.shot('lasso');
+      if (this.multiball) { this.add(25000); this.say(this.noon ? 'Jackpot 75,000' : 'Jackpot 50,000', 2.5); this.emit('jackpot'); }
       else {
         this.add(3000);
         if (this.extraLit) { this.extraLit = false; this.extraBalls++; this.emit('knock'); this.say('Extra ball', 2.5); wait = 1.6; }
-        if (this.stampedeLit) {
+        if (this.noonLit) {
+          this.noonLit = false; this.noon = this.multiball = true; this.queue = 2; this.saveT = 24; this.done = { stampede: false, bull: false, meteor: false };
+          this.add(25000); this.say('High noon! Everything tripled', 5); this.emit('noon'); wait = 3.4;
+          this.after(3, () => { if (this.noon) { this.bullRide(60); this.shower(60); } });
+        } else if (this.stampedeLit) {
           this.stampedeLit = false; this.stampedes++; this.multiball = true; this.queue = 2; this.saveT = 16;
           this.say('Stampede! Everything doubled', 4); this.emit('stampede'); wait = 2.6;
         } else if (wait < 1) this.say('Lassoed 3,000', 1.5);
@@ -285,7 +396,8 @@ class Game {
     this.after(wait, () => {
       if (!b.held) return;
       b.held = false; b.free = this.t + .5;
-      b.vx = -215 - this.rand() * 50; b.vy = 430 + this.rand() * 60;
+      // the kicker fires it up on to the crossing rail
+      b.rail = { on: T.rails.lasso, s: 1, v: 520, made: true }; b.pass = 0;
       this.emit('eject');
     });
   }
@@ -300,7 +412,8 @@ class Game {
       return;
     }
     if (this.multiball && this.balls.length + this.queue <= 1) {
-      this.multiball = false; this.say('Stampede over', 1.5);
+      const was = this.noon; this.multiball = this.noon = false; this.say(was ? 'The sun goes down' : 'Stampede over', 2);
+      if (was) { this.meteorT = 0; if (this.bull.up) this.bullDown(); } else this.finish('stampede');
     }
     if (this.balls.length + this.queue === 0) this.endBall();
   }
@@ -332,7 +445,7 @@ class Game {
       const due = this.jobs.filter(j => j.t <= this.t);
       if (due.length) { this.jobs = this.jobs.filter(j => j.t > this.t); due.forEach(j => j.fn()); }
     }
-    this.moveFlippers();
+    this.moveFlippers(); if (this.state === 'play') this.moveModes();
     if (this.pulling) this.pull = Math.min(1, this.pull + DT / 1.1);
     this.tiltMeter = Math.max(0, this.tiltMeter - DT * .7);
     if (this.spinLit > 0) this.spinLit = Math.max(0, this.spinLit - DT);
@@ -343,7 +456,7 @@ class Game {
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
       if (b.held) continue;
-      this.cur = b; this.moveBall(b);
+      this.cur = b; b.rail ? this.moveRail(b) : this.moveBall(b);
       if (b.y > H + 10) this.drained(b);
     }
     this.cur = null;
@@ -368,6 +481,7 @@ class Game {
     s.a += s.w * DT; s.acc += Math.abs(s.w) * DT; s.w *= 1 - 1.5 * DT;
     if (s.acc > Math.PI) {
       s.acc -= Math.PI; this.add(this.spinLit > 0 ? 1000 : 100); this.emit('spin', { lit: this.spinLit > 0 });
+      if (this.state === 'play' && !this.tilted && ++this.spins >= 25) { this.spins = 0; if (!this.meteorT && !this.noon) this.shower(20); }
     }
   }
 
@@ -386,6 +500,7 @@ class Game {
 
   moveBall(b) {
     const oy = b.y, ox = b.x;
+    if (b.h > 0) b.h = Math.max(0, b.h - 160 * DT);
     b.vy += GRAVITY * DT;
     const drag = 1 - .09 * DT; b.vx *= drag; b.vy *= drag;
     const sp = Math.hypot(b.vx, b.vy);
@@ -405,7 +520,7 @@ class Game {
         // a ball that arrives from the free side is let through until it is clear of the wire
         if (d >= reach) { if (b.pass === s.id) b.pass = 0; continue; }
         if (b.pass === s.id) continue;
-        if ((b.x - s.ax) * s.nx + (b.y - s.ay) * s.ny < 0) { b.pass = s.id; this.emit('gate', { id: s.id }); continue; }
+        if ((b.x - s.ax) * s.nx + (b.y - s.ay) * s.ny < 0) { b.pass = s.id; this.emit('gate', { id: s.id }); if (s.id === 1 && !this.tilted) { this.add(2000); if (!this.shot('orbit')) this.say('Orbit 2,000', 1.3); } continue; }
       }
       if (d >= reach || d === 0) continue;
       nx /= d; ny /= d;
@@ -435,6 +550,25 @@ class Game {
     if (b.auto && b.x > 498 && b.y > HOME.y - 20) {
       b.wait -= DT;
       if (b.wait <= 0) { b.auto = false; b.vy = -(1850 + this.rand() * 350); this.emit('plunge', { c: 1 }); }
+    }
+  }
+
+  // on a rail the ball only runs back and forth along the line
+  moveRail(b) {
+    const w = b.rail, L = w.on, p = onRail(L, w.s), up = L.joins ? 0 : 1700 * p.dh;
+    w.v += (GRAVITY * p.dy - up - w.v * (w.v > 620 && w.made ? 2.4 : .2)) * DT;
+    if (w.made && w.v < 240) w.v += 900 * DT;
+    // two balls on the same rail push each other along
+    for (const o of this.balls) if (o !== b && o.rail && o.rail.on === L && o.rail.s > w.s && o.rail.s - w.s < 2 * R) { if (w.v > o.rail.v) { const t = w.v; w.v = o.rail.v; o.rail.v = t; this.emit('clack', { v: 200 }); } w.s = o.rail.s - 2 * R; }
+    w.s += w.v * DT; const q = onRail(L, Math.max(0, Math.min(L.len, w.s)));
+    b.x = q.x; b.y = q.y; b.h = Math.max(0, q.h); b.vx = q.dx * w.v; b.vy = q.dy * w.v;
+    if (!w.made && w.s > L.crest) { w.made = true; this.rampMade(L.name); }
+    if (w.s <= 0) {
+      if (L.joins) { w.s = 1; w.v = 520; return; }
+      b.rail = null; b.h = 0; b.y = L.mouth + 3; b.vy = Math.max(60, -w.v); b.vx = (this.rand() - .5) * 40; this.emit('rampFail');
+    } else if (w.s >= L.len) {
+      if (L.joins) { w.on = T.rails[L.joins]; w.s = L.at; return; }
+      b.rail = null; b.vx = 0; b.vy = Math.min(260, w.v * .5); this.emit('railEnd');
     }
   }
 
@@ -468,6 +602,10 @@ class Game {
     });
     if (!this.launched && b.x < 470) { this.launched = true; if (!this.tilted && this.saveT <= 0) this.saveT = 10; this.emit('inPlay'); }
 
+    for (const M of T.ramps) if (oy >= M.mouth && b.y < M.mouth && b.x > M.x0 && b.x < M.x1) {
+      b.rail = { on: M, s: 4, v: Math.hypot(b.vx * .5, b.vy), made: false }; b.pass = 0; this.emit('rampIn', { v: b.rail.v }); return;
+    }
+
     const S = T.spinner;
     if (b.x < S.x1 && (oy - S.y) * (b.y - S.y) < 0) {
       this.spin.w = Math.sign(b.vy) * Math.min(60, Math.max(8, Math.abs(b.vy) * .042)); this.played();
@@ -492,11 +630,11 @@ class Game {
   }
 
   clash(a, b) {
-    if (a.held && b.held) return;
+    if ((a.held && b.held) || Math.abs((a.h || 0) - (b.h || 0)) > 20) return;
     let nx = b.x - a.x, ny = b.y - a.y; const d = Math.hypot(nx, ny);
     if (d >= 2 * R || d === 0) return;
     nx /= d; ny /= d; const pen = 2 * R - d;
-    const wa = a.held ? 0 : b.held ? 1 : .5, wb = 1 - wa;
+    const wa = a.held || a.rail ? 0 : b.held || b.rail ? 1 : .5, wb = 1 - wa;
     a.x -= nx * pen * wa; a.y -= ny * pen * wa; b.x += nx * pen * wb; b.y += ny * pen * wb;
     const v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
     if (v >= 0) return;
@@ -517,7 +655,9 @@ class Game {
     for (let i = 1; i <= 10; i++) L['bonus' + i] = on(this.bonus >= 10 ? i === 10 || i === this.bonus - 10 : i === this.bonus);
     for (let i = 1; i <= 3; i++) L['mult' + i] = on(this.mult === i);
     for (let i = 0; i < 3; i++) { L['stand' + i] = this.lit.stand[i] ? 1 : blink(.8) * .55; L['bumper' + i] = on(this.lit.stand[i]); }
-    L.stampede = this.stampedeLit ? blink(3) : 0;
+    L.ramp = this.multiball ? blink(5) : this.comboT > 0 ? blink(4) : blink(1.2) * .8; L.trail = L.ramp; L.orbit = this.comboT > 0 && !this.multiball ? blink(4) : 0;
+    L.doneS = this.noonLit ? blink(5) : on(this.done.stampede || this.noon); L.doneB = this.noonLit ? blink(5) : this.bull.up ? blink(3) : on(this.done.bull); L.doneM = this.noonLit ? blink(5) : this.meteorT > 0 ? blink(3) : on(this.done.meteor);
+    L.stampede = this.stampedeLit || this.noonLit ? blink(3) : 0;
     L.jackpot = this.multiball ? blink(4) : 0;
     L.extra = this.extraLit ? blink(2.5) : 0;
     L.spinner = this.spinLit > 0 ? (this.spinLit < 4 ? blink(5) : 1) : 0;
@@ -527,6 +667,6 @@ class Game {
   }
 }
 
-const api = { Game, TABLE: T, DT, BALLS, MULTS, COMET, RODEO };
+const api = { onRail, Game, TABLE: T, DT, BALLS, MULTS, COMET, RODEO };
 if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

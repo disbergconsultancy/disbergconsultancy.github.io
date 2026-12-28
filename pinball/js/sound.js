@@ -72,6 +72,9 @@ function click(freq, len, vol, at = 0) {
   if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(f); f.connect(g); g.connect(bus || out); s.start(t, Math.random() * .8, len);
 }
+function whoosh(a, b, len, vol) { if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 2.5; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(.0005, t); g.gain.exponentialRampToValueAtTime(vol * 2, t + len * .6); g.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(f); f.connect(g); g.connect(bus || out); s.start(t); s.stop(t + len); }
+// the bull: a rough low voice through a mouth that opens and closes
+function growl(f0, len, vol) { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), w = ac.createOscillator(), wg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * .8, t); o.frequency.linearRampToValueAtTime(f0 * 1.15, t + len * .3); o.frequency.linearRampToValueAtTime(f0 * .6, t + len); w.frequency.value = 27; wg.gain.value = f0 * .09; w.connect(wg); wg.connect(o.frequency); f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(900, t + len * .35); f.frequency.linearRampToValueAtTime(220, t + len); g.gain.setValueAtTime(.0005, t); g.gain.exponentialRampToValueAtTime(vol, t + .06); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(f); f.connect(g); g.connect(bus || out); o.start(t); w.start(t); o.stop(t + len); w.stop(t + len); }
 const LOW = 523.25, MID = 659.25, HIGH = 783.99, TOP = 1046.5;
 const run = (notes, gap, vol) => notes.forEach((n, i) => chime(n, vol, i * gap));
 const knock = at => { thump(190, .09, .9, at); click(1500, .05, .8, at); };
@@ -91,6 +94,11 @@ const S = {
   jackpot: () => { knock(0); run([TOP, HIGH, TOP, HIGH, TOP, HIGH, TOP], .09, .22); }, knock: () => { knock(0); knock(.22); },
   bonus: () => chime(MID, .18), drain: () => { thump(80, .25, .5); }, saved: () => run([HIGH, TOP], .1, .18),
   warn: () => { thump(70, .3, .7); }, tilt: () => { thump(60, .7, .9); click(200, .4, .5); }, nudge: () => { thump(65, .12, .5); click(300, .08, .3); },
+  rampIn: () => { click(900, .18, .3); thump(180, .12, .3); }, rampFail: () => thump(120, .15, .3), railEnd: () => { click(2600, .05, .5); click(1900, .06, .4, .06); thump(150, .06, .5); },
+  ramp: () => { run([MID, HIGH, TOP, 1318.5], .07, .2); whoosh(500, 3200, .5, .22); }, combo: e => run([LOW, MID, HIGH, TOP, 1318.5, 1568].slice(0, 2 + Math.min(4, e.n)), .06, .22),
+  bullUp: () => { growl(92, 1.1, .5); thump(55, .8, .9); }, bullHit: e => { growl(120 + e.n * 14, .4, .4); thump(90, .14, 1); chime(HIGH, .2); }, bullDown: () => growl(70, .6, .2), tamed: () => { knock(0); knock(.16); run([LOW, MID, HIGH, TOP, HIGH, TOP, 1318.5, 1568], .09, .24); growl(150, .7, .3); },
+  shower: () => run([1568, 1318.5, TOP, HIGH, MID, LOW], .07, .14), fall: () => whoosh(3400, 260, .8, .16), impact: () => { thump(62, .5, 1.1); click(320, .3, .6); }, grab: () => { chime(TOP, .2); chime(1318.5, .2, .06); chime(1568, .18, .12); },
+  noon: () => { for (let i = 0; i < 4; i++) for (const [m, v] of [[1, .3], [2.4, .16], [3, .1], [4.5, .06]]) chime(196 * m, v, i * .75); for (let i = 0; i < 26; i++) thump(i % 3 ? 95 : 130, .06, .5, i * .11); },
   over: () => run([TOP, HIGH, MID, LOW], .2, .2), clack: e => click(4200, .02, Math.min(.5, e.v / 1200)),
   knockWall: e => click(1700, .02, Math.min(.22, e.v / 5000)), rubber: e => thump(200, .03, Math.min(.25, e.v / 5000)), gate: () => click(3600, .03, .18),
 };
@@ -101,7 +109,7 @@ function play(e) {
   // each sound comes from its place on the table
   bus = ac.createStereoPanner(); bus.pan.value = Math.max(-1, Math.min(1, (e.x - 270) / 270)) * .7; bus.connect(out); bus.connect(echo); S[e.type](e); bus = null;
 }
-function rolling(speed, x = 270) { if (roll) { roll.pan.pan.setTargetAtTime((x - 270) / 270 * .7, ac.currentTime, .05); roll.g.gain.setTargetAtTime(Math.min(.12, speed / 14000), ac.currentTime, .05); roll.f.frequency.setTargetAtTime(180 + speed * .22, ac.currentTime, .05); } }
+function rolling(speed, x = 270, wire = false) { if (roll) { roll.pan.pan.setTargetAtTime((x - 270) / 270 * .7, ac.currentTime, .05); roll.g.gain.setTargetAtTime(Math.min(.12, speed / 14000), ac.currentTime, .05); roll.f.frequency.setTargetAtTime((wire ? 1100 : 180) + speed * (wire ? .9 : .22), ac.currentTime, .05); } }
 function mute(m) { muted = m; if (out) out.gain.value = m ? 0 : .8; }
 function setMusic(on) { musicOn = on; if (band) band.gain.setTargetAtTime(on ? .3 : 0, ac.currentTime, .1); }
 function gallop(on) { if (song.fast !== on) { song.fast = on; song.step = 0; } }

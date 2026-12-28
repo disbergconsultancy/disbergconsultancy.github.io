@@ -82,24 +82,27 @@ function mesas(g, w, y, h, far, near) {
 function planet(g, x, y, r, a, b) { disc(g, x, y, r, a); g.save(); disc(g, x, y, r); g.clip(); disc(g, x + r * .5, y + r * .4, r, b); g.restore(); g.strokeStyle = C.cream; g.lineWidth = r * .16; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .42, -.35, -.35, Math.PI + .35); g.stroke(); }
 
 /* ---------- lamps set in the playfield ---------- */
-const MOON = { x: 253, y: 604, r: 100 };
+const MOON = { x: 253, y: 626, r: 92 };
 const lamps = [];
 const lamp = (name, x, y, r, color, label, o = {}) => lamps.push({ name, x, y, r, color, label, ...o });
 T.lanes.forEach((l, i) => lamp('lane' + i, l.x, 162, 11, C.yellow, 'COMET'[i]));
 T.dropFaces.forEach((d, i) => lamp('drop' + i, d.x + d.nx * 34, d.y + d.ny * 34, 11.5, C.orange, 'RODEO'[i]));
 T.standFaces.forEach((d, i) => lamp('stand' + i, d.x + d.nx * 28, d.y + d.ny * 28, 9.5, [C.red, C.yellow, C.sky][i], ''));
-for (let i = 1; i <= 10; i++) { const a = (168 + (i - 1) * 22.67) * Math.PI / 180; lamp('bonus' + i, MOON.x + Math.cos(a) * 122, MOON.y + Math.sin(a) * 122, 15, i === 10 ? C.red : C.yellow, String(i)); }
-[['mult1', '2x', 199, 752], ['mult2', '3x', 253, 764], ['mult3', '5x', 307, 752]].forEach(([n, t, x, y]) => lamp(n, x, y, 19, C.orange, t));
-lamp('extra', 426, 414, 14, C.sky, '', { side: 'Extra ball' });
-lamp('stampede', 409, 446, 14, C.red, '', { side: 'Stampede' });
-lamp('jackpot', 394, 479, 14, C.yellow, '', { side: 'Jackpot' });
+for (let i = 1; i <= 10; i++) { const a = (168 + (i - 1) * 22.67) * Math.PI / 180; lamp('bonus' + i, MOON.x + Math.cos(a) * 112, MOON.y + Math.sin(a) * 112, 13.5, i === 10 ? C.red : C.yellow, String(i)); }
+[['mult1', '2x', 197, 758], ['mult2', '3x', 253, 770], ['mult3', '5x', 309, 758]].forEach(([n, t, x, y]) => lamp(n, x, y, 19, C.orange, t));
+lamp('extra', 426, 403, 29, C.sky, 'Extra ball', { pill: 9 });
+lamp('stampede', 423, 426, 29, C.red, 'Stampede', { pill: 9 });
+lamp('jackpot', 420, 449, 29, C.yellow, 'Jackpot', { pill: 9 });
+lamp('ramp', 363, 487, 16, C.orange, '', { arrow: true }); lamp('trail', 253, 497, 7, C.orange, ''); lamp('orbit', 39, 530, 9, C.sky, '');
+lamp('doneS', 203, 812, 11, C.red, '', { star: true, tag: 'Stampede' }); lamp('doneB', 253, 829, 11, C.yellow, '', { star: true, tag: 'Bull ride' }); lamp('doneM', 303, 812, 11, C.sky, '', { star: true, tag: 'Meteors' });
 lamp('spinner', 39, 462, 16, C.red, '', { arrow: true });
 lamp('rescue0', 36, 768, 12, C.sky, '', { star: true }); lamp('rescue1', 470, 768, 12, C.sky, '', { star: true });
-lamp('again', 253, 862, 21, C.red, '', { again: true });
+lamp('again', 253, 882, 19, C.red, '', { again: true });
 
 function drawLamp(g, l, on) {
   const shape = grow => {
-    if (l.star) star(g, l.x, l.y, l.r + 3 + grow, 5, .55);
+    if (l.pill) { g.beginPath(); g.roundRect(l.x - l.r - grow, l.y - l.pill - grow, (l.r + grow) * 2, (l.pill + grow) * 2, l.pill + grow); }
+    else if (l.star) star(g, l.x, l.y, l.r + 3 + grow, 5, .55);
     else if (l.arrow) path(g, [[l.x, l.y - 24 - grow], [l.x + 17 + grow, l.y + 2], [l.x + 8 + grow * .7, l.y + 2], [l.x + 8 + grow * .7, l.y + 24 + grow], [l.x - 8 - grow * .7, l.y + 24 + grow], [l.x - 8 - grow * .7, l.y + 2], [l.x - 17 - grow, l.y + 2]]);
     else { g.beginPath(); g.arc(l.x, l.y, l.r + grow, 0, TAU); }
   };
@@ -108,9 +111,9 @@ function drawLamp(g, l, on) {
   g.save(); shape(0); g.clip();
   if (on) { const q = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r * 1.25); q.addColorStop(0, '#fffdf0'); q.addColorStop(.45, 'rgba(255,250,215,.75)'); q.addColorStop(1, 'rgba(255,255,255,.1)'); g.fillStyle = q; }
   else g.fillStyle = 'rgba(48,14,52,.42)';
-  g.fillRect(l.x - 40, l.y - 40, 80, 80); g.restore();
+  g.fillRect(l.x - 60, l.y - 60, 120, 120); g.restore();
   const ink = on ? C.plum : C.cream;
-  if (l.label) text(g, l.label, l.x, l.y + .8, l.r * (l.label.length > 1 ? .82 : 1.12), ink);
+  if (l.label) text(g, l.label, l.x, l.y + .8, l.pill ? 9.2 : l.r * (l.label.length > 1 ? .82 : 1.12), ink);
   if (l.again) { text(g, 'Shoot', l.x, l.y - 5.5, 9, ink); text(g, 'again', l.x, l.y + 5.5, 9, ink); }
 }
 
@@ -128,19 +131,19 @@ function playfield() {
   // desert round the flippers
   g.save(); g.translate(0, 1080); mesas(g, 540, 0, 330, C.orange, C.red); g.restore();
   // moon and rider
-  star(g, MOON.x, MOON.y, 156, 40, .95); g.fillStyle = C.plum; g.fill();
+  star(g, MOON.x, MOON.y, 142, 40, .95); g.fillStyle = C.plum; g.fill();
   disc(g, MOON.x, MOON.y, MOON.r + 2, C.yellow); disc(g, MOON.x, MOON.y, MOON.r - 5, C.cream);
   g.fillStyle = '#f6dcae'; for (const [x, y, r] of [[-58, -34, 14], [-66, 22, 9], [60, 52, 13], [62, -58, 8], [-10, 76, 9]]) disc(g, MOON.x + x, MOON.y + y, r, '#f6dcae');
-  rider(g, MOON.x, MOON.y + 13, .66);
+  rider(g, MOON.x, MOON.y + 12, .6);
   // lettering
   const tag = (t, x, y, sz = 11, a = 'center', col = C.cream) => text(g, t, x, y, sz, col, { a });
-  lamps.filter(l => l.side).forEach(l => tag(l.side, l.x - 21, l.y, 11, 'right'));
-  tag('Lasso', 402, 382, 13, 'center', C.yellow);
+  lamps.filter(l => l.tag).forEach(l => tag(l.tag, l.x, l.y + 21, 8.5));
+  tag('Lasso', 418, 380, 12, 'center', C.yellow);
   tag('1,000', 39, 498, 10.5); tag('when lit', 39, 510, 8.5);
   g.save(); g.translate(40, 586); g.rotate(-Math.PI / 2); tag('Lights spinner', 0, 0, 10); g.restore();
   for (const x of [36, 470]) { tag('Rescue', x, 791, 8.5); star(g, x, 816, 6, 4, .3); g.fillStyle = C.yellow; g.fill(); }
   for (const x of [82, 424]) { star(g, x, 816, 6, 4, .3); g.fillStyle = C.yellow; g.fill(); }
-  tag('Bonus x 1,000', 253, 727, 11);
+  tag('Bonus x 1,000', 253, 738, 10);
   tag('Lights', 444, 560, 9.5); tag('bumpers', 444, 571, 9.5);
   // shooter lane
   g.fillStyle = C.deep; g.fillRect(495, 303, 45, 777); g.fillStyle = C.yellow;
