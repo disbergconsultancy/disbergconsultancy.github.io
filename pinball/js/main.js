@@ -1,10 +1,11 @@
-/* Comet Rodeo: input, the clock, and the bits of page around the table. */
+/* Which machine you play, input, the clock, and the bits of page around the table. */
 (function () {
 'use strict';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('comet-rodeo.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('comet-rodeo.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
-const game = new Sim.Game(); let view, scores = store.get('scores', []), muted = store.get('muted', false), tune = store.get('music', true), mode = store.get('view', 0), paused = false, message = 'Press start', until = 0, resting = 'Press start';
-if (!Array.isArray(scores)) scores = [];
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+// settings are shared by all machines; scores belong to one
+const store = { get: (k, d) => read('comet-rodeo.' + k, d), set: (k, v) => write('comet-rodeo.' + k, v) }, MACHINES = { comet: Comet.machine, orbit: Orbit.machine };
+let machine, game, view, renderer, scores, muted = store.get('muted', false), tune = store.get('music', true), mode = store.get('view', 0), paused = false, message = 'Press start', until = 0;
 
 /* ----- page ----- */
 function showScores() {
@@ -16,12 +17,12 @@ function showScores() {
 }
 const best = () => (scores[0] ? scores[0].score : 0);
 function sheet(name) { for (const id of ['start', 'over', 'pause']) $(id).hidden = id !== name; document.body.classList.toggle('playing', !name); }
-function begin() { Sound.start(); saveScore(); paused = false; game.start(); sheet(null); $('table').focus({ preventScroll: true }); }
+function begin() { if (!view) return; Sound.start(); saveScore(); paused = false; game.start(); sheet(null); $('table').focus({ preventScroll: true }); }
 let pending = null, overAt = -1e9;
 function saveScore() {
   if (pending === null) return;
   const name = ($('name').value.trim() || 'You').slice(0, 8); store.set('name', name);
-  scores.push({ name, score: pending }); scores.sort((a, b) => b.score - a.score); scores.length = Math.min(5, scores.length); store.set('scores', scores); pending = null; showScores();
+  scores.push({ name, score: pending }); scores.sort((a, b) => b.score - a.score); scores.length = Math.min(5, scores.length); write(machine.key + 'scores', scores); pending = null; showScores();
 }
 function gameOver(score) {
   const makes = score > 0 && (scores.length < 5 || score > scores[4].score);
@@ -34,13 +35,32 @@ function gameOver(score) {
 }
 function pause(on) { if (on === paused || (on && game.state !== 'play' && game.state !== 'bonus')) return; paused = on; release(); Sound.rolling(0); Sound.hush(on); sheet(on ? 'pause' : null); if (on) $('resume').focus({ preventScroll: true }); }
 function setMute(m) { muted = m; Sound.mute(m); store.set('muted', m); $('sound').setAttribute('aria-pressed', String(!m)); $('sound').classList.toggle('off', m); }
-function setTune(on) { tune = on; Sound.music(on); store.set('music', on); $('music').textContent = on ? 'Jukebox on' : 'Jukebox off'; $('music').setAttribute('aria-pressed', String(on)); }
+function setTune(on) { tune = on; Sound.music(on); store.set('music', on); $('music').textContent = machine.music + (on ? ' on' : ' off'); $('music').setAttribute('aria-pressed', String(on)); }
 function setView(m) { mode = [0, 1, 2].includes(m) ? m : 0; store.set('view', mode); $('view').textContent = 'View: ' + ['follow the ball', 'full table', 'whole machine'][mode]; }
 const full = document.documentElement.requestFullscreen && document.fullscreenEnabled;
 function fullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => { $('full').hidden = true; }); }
 // a short buzz in the hand, on phones that have one
-const BUZZ = { bumper: 14, sling: 12, drop: 10, stand: 8, knock: 45, bullHit: 22, bullUp: 60, impact: 20, grab: 12, ramp: 16, tamed: [40, 30, 40, 30, 90], noon: [60, 60, 60, 60, 120], stampede: [30, 40, 30, 40, 60], jackpot: [40, 30, 40, 30, 80], tilt: 200, nudge: 18, plunge: 15 };
-const buzz = e => { if (BUZZ[e.type] && !calm && !muted && navigator.vibrate) try { navigator.vibrate(BUZZ[e.type]); } catch { /* not allowed here */ } };
+const BUZZ = { bumper: 14, sling: 12, drop: 10, stand: 8, knock: 45, ramp: 16, tilt: 200, nudge: 18, plunge: 15 };
+const buzz = e => { const b = machine.buzz[e.type] || BUZZ[e.type]; if (b && !calm && !muted && navigator.vibrate) try { navigator.vibrate(b); } catch { /* not allowed here */ } };
+
+/* ----- the row of machines: walk to another one ----- */
+function choose(id) {
+  machine = MACHINES[id]; store.set('machine', id); game = new machine.Game(); scores = read(machine.key + 'scores', []); if (!Array.isArray(scores)) scores = [];
+  document.body.dataset.machine = id; document.title = machine.name + ' pinball'; Sound.use(id); setTune(tune); showScores();
+  for (const b of document.querySelectorAll('.pick button')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  const other = MACHINES[id === 'comet' ? 'orbit' : 'comet']; for (const b of document.querySelectorAll('.swap')) { b.textContent = 'Play ' + other.name; b.onclick = () => walk(other.id); }
+  $('how').replaceChildren(...machine.how.map(([a, t]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = a; li.append(b, t); return li; }));
+}
+function setup() {
+  view = new machine.View(renderer, calm); $('hud').replaceChildren(view.panel.canvas); fit();
+  // draw it once out of sight, so the first moments are smooth
+  view.render(game, 0, message, best(), mode);
+}
+let walking = false;
+function walk(id) {
+  if (walking || id === machine.id || !view) return; walking = true; saveScore(); release(); Sound.rolling(0); Sound.gallop(false); Sound.hush(false); document.body.classList.remove('ready'); $('hud').hidden = true; sheet('start'); paused = false;
+  setTimeout(() => { const old = view; view = null; old.dispose(); choose(id); requestAnimationFrame(() => { setup(); document.body.classList.add('ready'); walking = false; const b = document.querySelector('.pick [aria-pressed=true]'); if (b) b.focus({ preventScroll: true }); }); }, calm ? 60 : 420);
+}
 
 /* ----- input: several keys or fingers can hold the same flipper ----- */
 const held = { l: new Set(), r: new Set(), p: new Set() };
@@ -75,7 +95,7 @@ $('launch').addEventListener('pointerdown', e => { e.preventDefault(); Sound.sta
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { for (const k in held) hold(k, e.pointerId, false); });
 $('nudge').addEventListener('pointerdown', e => { e.preventDefault(); game.nudge(Math.random() < .5 ? .5 : -.5, -1); });
 for (const id of ['table', 'launch', 'nudge']) for (const t of ['contextmenu', 'touchstart']) $(id).addEventListener(t, e => e.preventDefault(), { passive: false });
-$('go').onclick = begin; $('again').onclick = begin; $('resume').onclick = () => pause(false); $('restart').onclick = () => { Sound.hush(false); begin(); }; $('music').onclick = () => setTune(!tune); $('view').onclick = () => setView((mode + 1) % 3); $('full').onclick = fullscreen; $('full').hidden = !full; $('halt').onclick = () => pause(!paused); $('sound').onclick = () => setMute(!muted);
+$('go').onclick = begin; $('again').onclick = begin; $('resume').onclick = () => pause(false); $('restart').onclick = () => { Sound.hush(false); begin(); }; $('music').onclick = () => setTune(!tune); $('view').onclick = () => setView((mode + 1) % 3); for (const b of document.querySelectorAll('.pick button')) b.onclick = () => walk(b.dataset.id); $('full').onclick = fullscreen; $('full').hidden = !full; $('halt').onclick = () => pause(!paused); $('sound').onclick = () => setMute(!muted);
 addEventListener('pagehide', saveScore);
 addEventListener('blur', () => { release(); pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); Sound.hush(true); } else if (!paused) Sound.hush(false); });
 
@@ -83,30 +103,33 @@ addEventListener('blur', () => { release(); pause(true); }); document.addEventLi
 let lastT = 0, owed = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now;
+  const dt = Math.min(.05, (now - lastT) / 1000 || 0); lastT = now; if (!view) return;
   view.slowmo = Math.max(0, (view.slowmo || 0) - dt); const pace = view.slowmo > 0 && !calm ? .3 : 1; // a beat of slow motion for the big moments
-  if (!paused) { owed += dt * pace; while (owed >= Sim.DT) { game.step(); owed -= Sim.DT; } }
+  if (!paused) { owed += dt * pace; while (owed >= Engine.DT) { game.step(); owed -= Engine.DT; } }
   for (const e of game.take()) {
     Sound.play(e); view.on(e); buzz(e);
     if (e.type === 'say') { message = e.text; until = now + e.hold * 1000; if (e.hold < 8) $('live').textContent = e.text; }
-    if (e.type === 'over') { resting = 'Game over'; if (e.score > best()) view.room.shells += 14; gameOver(e.score); }
+    if (e.type === 'over') { if (e.score > best()) view.celebrate(); gameOver(e.score); }
   }
   const lane = game.state === 'play' && game.laneBall() && !game.laneBall().auto;
   $('launch').hidden = !lane; $('nudge').hidden = lane;
-  if (now > until) message = game.state === 'attract' ? 'Press start' : game.state === 'over' ? 'Game over' : lane ? 'Pull the plunger' : game.noon ? 'High noon' : game.multiball ? 'Stampede: shoot the lasso' : game.noonLit || game.stampedeLit ? 'Shoot the lasso' : game.bull.up ? `Hit the bull: ${Math.ceil(game.bull.t)}` : game.meteorT > 0 ? 'Grab the meteor stones' : game.comboT > 0 ? `Combo: ${Math.ceil(game.comboT)}` : '';
+  view.loud = now <= until; if (!view.loud) message = game.state === 'attract' ? 'Press start' : game.state === 'over' ? 'Game over' : lane ? 'Pull the plunger' : machine.status(game);
   let v = 0, x = 270, wire = false; if (!paused) for (const b of game.balls) { const s = Math.hypot(b.vx, b.vy); if (!b.held && s > v) { v = s; x = b.x; wire = !!b.rail; } } Sound.rolling(v, x, wire); Sound.gallop(game.multiball);
   view.render(game, paused ? 0 : dt * pace, message, best(), mode);
   $('hud').hidden = game.state === 'attract' || view.scoreInView || view.shot === 'glass' || view.shot === 'over';
 }
-function fit() { const w = innerWidth, h = innerHeight, touch = matchMedia('(pointer: coarse)').matches; const safe = parseFloat(getComputedStyle($('live')).paddingBottom) || 0;
-  const wide = w / h > 1.25, bar = $('halt').getBoundingClientRect().bottom + 6, short = h < 500 && wide, hw = short ? w * .27 : Math.min(440, w - 190), hud = hw * 210 / 1200 + 22;
+function fit() { if (!view) return; const w = innerWidth, h = innerHeight, touch = matchMedia('(pointer: coarse)').matches; const safe = parseFloat(getComputedStyle($('live')).paddingBottom) || 0;
+  const wide = w / h > 1.25, bar = $('halt').getBoundingClientRect().bottom + 6, short = h < 500 && wide, hw = short ? w * .27 : Math.min(view.panel.wide, w - 190), hud = hw * view.panel.canvas.height / view.panel.canvas.width + 22;
   $('hud').style.width = hw + 'px';
   view.resize(w, h, { top: w < 1000 && !short ? bar : 14, hud: Math.max(bar, hud), bottom: (touch && !short ? 78 : 8) + safe, sheet: short ? 8 : $('start').offsetHeight + 24 || 260, over: short ? 8 : Math.max(300, h * .4) }, wide); }
 
-showScores(); setMute(muted); setTune(tune); setView(mode); sheet('start');
-Promise.all(['400 40px Shrikhand', '400 40px "Bowlby One"', '500 16px Rubik'].map(f => document.fonts.load(f))).catch(() => {}).then(() => {
-  try { view = new View(table, calm); } catch (e) { console.error(e); $('start').hidden = true; $('nogl').hidden = false; return; }
-  $('hud').append(view.panel.canvas); fit(); addEventListener('resize', fit); document.body.classList.add('ready'); requestAnimationFrame(frame);
-  window.cometRodeo = { game, view };
+const asked = store.get('machine', 'comet'); choose(MACHINES[asked] ? asked : 'comet'); setMute(muted); setView(mode); sheet('start');
+Promise.all([...Object.values(MACHINES).flatMap(m => m.fonts), '500 16px Rubik'].map(f => document.fonts.load(f))).catch(() => {}).then(() => {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: table, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; setup();
+  } catch (e) { console.error(e); $('start').hidden = true; $('nogl').hidden = false; return; }
+  addEventListener('resize', fit); document.body.classList.add('ready'); requestAnimationFrame(frame);
+  window.pinball = { get game() { return game; }, get view() { return view; }, get machine() { return machine; }, renderer, walk };
 });
 })();

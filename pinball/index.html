@@ -3,36 +3,39 @@
 <head>
 <meta charset="utf-8">
 <title>Comet Rodeo pinball</title>
-<meta name="claude:search" content="A classic 1960s style pinball machine, playable in the browser in 3D. Flip, nudge and plunge a steel ball round a space-western table with pop bumpers, drop targets, a ramp, a pop-up bull, a spinner, slingshots, meteor showers and three-ball multiball. The machine stands in a dim desert saloon at dusk, with a jukebox and other machines glowing nearby. Red cabinet, teal playfield, score reels and chimes. Arcade game, flipper, pinball table.">
+<meta name="claude:search" content="Two pinball machines, playable in the browser in 3D. Comet Rodeo is a 1960s space-western table: red cabinet, teal playfield, score reels and chimes, with ramps, a pop-up bull, meteor showers and three-ball multiball, in a desert saloon at dusk. Orbit Breaker is a 1990s science-fiction table: a black hole that swallows the ball, a rocket that lifts off, a three-ball lock, missions, a third flipper and a dot-matrix display, in a dark arcade. Arcade game, flipper, pinball table.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#160a18">
 <style>
 @font-face{font-family:Shrikhand;src:url(fonts/shrikhand-latin-400-normal.woff2) format('woff2');font-display:swap}
 @font-face{font-family:"Bowlby One";src:url(fonts/bowlby-one-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:"Exo 2";font-weight:800;font-style:italic;src:url(fonts/exo-2-latin-800-italic.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Rubik;font-weight:500;src:url(fonts/rubik-latin-500-normal.woff2) format('woff2');font-display:swap}
-:root{color-scheme:light;--plum:#35123a;--red:#e23b2e;--cream:#fff1d0;--yellow:#ffc933}
+:root{color-scheme:light;--text:#35123a;--line:#35123a;--btn:#35123a;--btn-text:#fff1d0;--go:#e23b2e;--go-text:#fff1d0;--go-edge:#9c1f1c;--key:#fff1d0;--key-text:#35123a;--key-edge:#c07a10;--sheet:#ffc933;--hud:#ffc933;--hud-back:#35123a;--glass:rgba(53,18,58,.88);--face:"Bowlby One";--slant:normal;--weight:400;--title:Shrikhand;--round:26px}
+body[data-machine=orbit]{color-scheme:dark;--text:#f3e7cf;--line:#c98a2b;--btn:#26335f;--btn-text:#ffe2ad;--go:#ffab2e;--go-text:#1a0f02;--go-edge:#8f4d0c;--key:#26335f;--key-text:#ffe2ad;--key-edge:#0a1028;--sheet:#0f1634;--hud:#8b7650;--hud-back:#0a0604;--glass:rgba(20,28,62,.9);--face:"Exo 2";--slant:italic;--weight:800;--title:"Exo 2";--round:14px}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
-body{background:#160a18;color:var(--plum);font:500 16px/1.5 Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#160a18;color:var(--text);font:500 16px/1.5 Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #table{position:fixed;inset:0;width:100%;height:100%;display:block}
 #table{touch-action:none;outline:0;opacity:0;transition:opacity .4s}.ready #table{opacity:1}
-h1,h2{font:400 44px/1.02 Shrikhand,Georgia,serif;margin:0 0 14px;text-wrap:balance}h2{font-size:28px}
-button{font:400 16px/1 "Bowlby One",sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--plum);color:var(--cream);cursor:pointer;touch-action:manipulation}
+h2{font:var(--slant) var(--weight) 28px/1.05 var(--title),Georgia,serif;margin:0 0 14px;text-wrap:balance}
+button{font:var(--slant) var(--weight) 16px/1 var(--face),sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--btn);color:var(--btn-text);cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.big{font-size:22px;min-height:60px;padding:0 34px;border-radius:30px;background:var(--red);box-shadow:0 5px 0 #9c1f1c}.big:active{transform:translateY(4px);box-shadow:0 1px 0 #9c1f1c}
-.bar{position:fixed;z-index:3;top:max(5px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px}.bar button{width:44px;padding:0;display:grid;place-items:center;background:rgba(53,18,58,.88)}.bar svg{width:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.cross,.off .wave{display:none}.off .cross{display:block}
+.big{font-size:22px;min-height:60px;padding:0 34px;border-radius:30px;background:var(--go);color:var(--go-text);box-shadow:0 5px 0 var(--go-edge)}.big:active{transform:translateY(4px);box-shadow:0 1px 0 var(--go-edge)}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:14px;border-radius:26px;background:var(--btn)}.pick button{min-height:48px;padding:0 8px;background:none;font-size:18px}.pick [data-id=comet]{font:400 19px/1 Shrikhand,Georgia,serif}.pick [data-id=orbit]{font:italic 800 18px/1 "Exo 2",sans-serif}.pick [aria-pressed=true]{background:var(--sheet);color:var(--text)}
+.bar{position:fixed;z-index:3;top:max(5px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px}.bar button{width:44px;padding:0;display:grid;place-items:center;background:var(--glass)}.bar svg{width:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.cross,.off .wave{display:none}.off .cross{display:block}
 .keys,.sheet ol{list-style:none;padding:0;margin:0}
-#hud{position:fixed;z-index:2;top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));border:4px solid var(--yellow);border-radius:14px;overflow:hidden;background:var(--plum);pointer-events:none}#hud canvas{display:block;width:100%}
+#hud{position:fixed;z-index:2;top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));border:4px solid var(--hud);border-radius:14px;overflow:hidden;background:var(--hud-back);pointer-events:none}#hud canvas{display:block;width:100%}
 .keys li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0}
-kbd{font:400 14px/1 "Bowlby One",sans-serif;display:inline-block;background:var(--cream);border-radius:7px;padding:8px 10px;box-shadow:0 3px 0 #c07a10;white-space:nowrap}
-.scores li{display:flex;justify-content:space-between;font-size:18px;padding:5px 0}.scores b{font:400 17px/1.4 "Bowlby One",sans-serif;user-select:text}.scores span{font-variant-numeric:tabular-nums}.scores .none{font-size:16px}
-.how{margin:0;padding:0;list-style:none}.how li{margin-bottom:10px;line-height:1.4}.how b{font:400 15px/1.3 "Bowlby One",sans-serif;display:block}
-.sheet{position:fixed;z-index:4;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(430px,calc(100% - 32px));max-height:calc(100% - 80px);overflow:auto;background:var(--yellow);border:5px solid var(--plum);border-radius:26px;padding:20px 22px;text-align:center}
+kbd{font:400 14px/1 "Bowlby One",sans-serif;display:inline-block;background:var(--key);color:var(--key-text);border-radius:7px;padding:8px 10px;box-shadow:0 3px 0 var(--key-edge);white-space:nowrap}
+.scores li{display:flex;justify-content:space-between;font-size:18px;padding:5px 0}.scores b{font:var(--slant) var(--weight) 17px/1.4 var(--face),sans-serif;user-select:text}.scores span{font-variant-numeric:tabular-nums}.scores .none{font-size:16px}
+.how{margin:0;padding:0;list-style:none}.how li{margin-bottom:10px;line-height:1.4}.how b{font:var(--slant) var(--weight) 16px/1.3 var(--face),sans-serif;display:block}
+.sheet{position:fixed;z-index:4;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(430px,calc(100% - 32px));max-height:calc(100% - 80px);overflow:auto;background:var(--sheet);border:5px solid var(--line);border-radius:var(--round);padding:20px 22px;text-align:center}
 .sheet p{margin:0 0 14px}.sheet .row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
 .sheet details{text-align:left}.sheet .big+details{margin-top:12px}.sheet summary{cursor:pointer;text-align:center;min-height:44px;line-height:44px}
-#final{font:400 46px/1 "Bowlby One",sans-serif;margin:0 0 14px;overflow-wrap:anywhere}
+#final{font:var(--slant) var(--weight) 46px/1 var(--face),sans-serif;font-variant-numeric:tabular-nums;margin:0 0 14px;overflow-wrap:anywhere}
 #sign{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:16px}
-input{font:400 18px/1 "Bowlby One",sans-serif;width:150px;height:46px;border:3px solid var(--plum);border-radius:12px;background:var(--cream);color:var(--plum);padding:0 12px;user-select:text;-webkit-user-select:text}
+input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;height:46px;border:3px solid var(--line);border-radius:12px;background:var(--key);color:var(--key-text);padding:0 12px;user-select:text;-webkit-user-select:text}
 #launch,#nudge{position:fixed;z-index:3;bottom:max(12px,env(safe-area-inset-bottom));display:none;touch-action:none}
 #launch{right:max(12px,env(safe-area-inset-right))}#nudge{left:50%;transform:translateX(-50%)}
 .touch{display:none}
@@ -50,6 +53,7 @@ input{font:400 18px/1 "Bowlby One",sans-serif;width:150px;height:46px;border:3px
 <button id="nudge">Nudge</button><button id="launch" class="big">Hold to launch</button>
 
 <section class="sheet" id="start">
+  <div class="pick" role="group" aria-label="Machine"><button data-id="comet" aria-pressed="true">Comet Rodeo</button><button data-id="orbit" aria-pressed="false">Orbit Breaker</button></div>
   <p class="touch">Tap the left or right side of the screen to flip.</p>
   <p class="desk">Arrow keys flip. Hold Space for the plunger.</p>
   <button class="big" id="go">Start game</button>
@@ -59,40 +63,43 @@ input{font:400 18px/1 "Bowlby One",sans-serif;width:150px;height:46px;border:3px
     <li>Plunger, hold <kbd>Space</kbd></li>
     <li>Nudge <span><kbd>A</kbd> <kbd>W</kbd> <kbd>D</kbd></span></li>
     <li>Change view <kbd>C</kbd></li><li>Full screen <kbd>F</kbd></li>
-    <li>Jukebox <kbd>J</kbd></li><li>All sound <kbd>S</kbd></li><li>Pause <kbd>P</kbd></li>
+    <li>Music <kbd>J</kbd></li><li>All sound <kbd>S</kbd></li><li>Pause <kbd>P</kbd></li>
   </ul></details>
   <details><summary>How to score</summary>
-    <ul class="how">
-      <li><b>R-O-D-E-O targets</b>Drop all five, then shoot the lasso for three-ball Stampede.</li>
-      <li><b>Comet trail ramp</b>Each run spots a C-O-M-E-T letter and rides the rail to the left flipper.</li>
-      <li><b>Canyon run ramp</b>Three runs wake the bull. Hit it five times to tame it.</li>
-      <li><b>C-O-M-E-T lanes</b>Raise the bonus and bring a meteor shower, as do 25 spins of the spinner. Roll over the stones to grab them.</li>
-      <li><b>High noon</b>Finish Stampede, the bull and the meteors, then shoot the lasso. Everything triples.</li>
-      <li><b>Combos</b>Chain the ramps, the orbit and the lasso within six seconds.</li>
-      <li><b>Bullseyes</b>Each lights a bumper. All three light the outlane rescue.</li>
-      <li><b>Plunger</b>Land in the blinking lane for 10,000.</li>
-    </ul>
+    <ul class="how" id="how"></ul>
   </details>
 </section>
-<section class="sheet" id="pause" hidden><h2>Paused</h2><div class="row"><button class="big" id="resume">Resume</button><button id="restart">New game</button></div><div class="row" style="margin-top:14px"><button id="view">View: follow the ball</button><button id="music" aria-pressed="true">Jukebox on</button></div></section>
+<section class="sheet" id="pause" hidden><h2>Paused</h2><div class="row"><button class="big" id="resume">Resume</button><button id="restart">New game</button></div><div class="row" style="margin-top:14px"><button id="view">View: follow the ball</button><button id="music" aria-pressed="true">Jukebox on</button><button class="swap">Play Orbit Breaker</button></div></section>
 <section class="sheet" id="over" hidden>
   <h2 id="verdict">Game over</h2><p id="final">0</p>
   <label id="sign">Your name <input id="name" maxlength="8" autocomplete="off" spellcheck="false"></label>
-  <button class="big" id="again">Play again</button>
+  <div class="row"><button class="big" id="again">Play again</button><button class="swap">Play Orbit Breaker</button></div>
   <details><summary>High scores</summary><ol class="scores"></ol></details>
 </section>
 <section class="sheet" id="nogl" hidden><h2>This table needs WebGL</h2><p>Turn on hardware acceleration in your browser, or try another browser.</p></section>
 <div id="live" aria-live="polite"></div>
 
 <script src="lib/three.min.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/art.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/paint.js"></script>
 <script src="js/sound.js"></script>
-<script src="js/room.js"></script>
 <script src="js/steel.js"></script>
 <script src="js/post.js"></script>
-<script src="js/toys.js"></script>
-<script src="js/view.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/comet/sim.js"></script>
+<script src="js/comet/art.js"></script>
+<script src="js/comet/sound.js"></script>
+<script src="js/comet/room.js"></script>
+<script src="js/comet/toys.js"></script>
+<script src="js/comet/view.js"></script>
+<script src="js/comet/machine.js"></script>
+<script src="js/orbit/sim.js"></script>
+<script src="js/orbit/art.js"></script>
+<script src="js/orbit/sound.js"></script>
+<script src="js/orbit/room.js"></script>
+<script src="js/orbit/toys.js"></script>
+<script src="js/orbit/view.js"></script>
+<script src="js/orbit/machine.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

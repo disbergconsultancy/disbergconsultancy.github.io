@@ -1,7 +1,7 @@
 /* Comet Rodeo: the saloon the machine stands in. Everything here is painted light, so it costs little to draw. */
 (function (root) {
 'use strict';
-const { C, canvas, disc, star, rays, text, mesas, planet, path } = Art, FLOOR = -950, WALL = -1500;
+const { C, canvas, disc, star, rays, text, mesas, planet, path } = root.Comet.Art, Art = root.Comet.Art, FLOOR = -950, WALL = -1500;
 
 function scenery() {
   const [c, g] = canvas(2048, 1024), q = g.createLinearGradient(0, 0, 0, 900);
@@ -78,11 +78,13 @@ class Room {
     // the row of machines
     const flanks = [flank('#15405a', '#1f5f78', '#d98a3a'), flank('#5e1b33', '#7d2a3c', '#d9a53a')].map(c => tex(c)); this.others = []; const door = flat(tex(Art.door()), { color: '#8f7d84' });
     const pairs = [neighbour('Deep Dive', '#1a5f86', '#35b7b5', C.orange, fish), neighbour('Night Mail', '#8e2440', '#f47b20', C.yellow, train)].map(p => p.map(c => tex(c)));
-    [[-820, 0], [820, 1], [-1640, 1]].forEach(([x, k]) => {
-      const m = new THREE.Group(); m.position.x = x; g.add(m); const [frontC, sideC] = k ? ['#5e1b33', '#8a8088'] : ['#18485f', '#8a8088'], sideM = flat(flanks[k], { color: sideC }), body = [sideM, sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM], edge = new THREE.MeshBasicMaterial({ color: '#8b7a78' });
+    // the one on the right is Orbit Breaker, which you can walk over to
+    { const A = root.Orbit.Art, small = (c, w, h) => { const d = document.createElement('canvas'); d.width = w; d.height = h; const g = d.getContext('2d'); g.drawImage(c, 0, 0, w, h); return [d, g]; }, [bg, g] = small(A.backglass(), 600, 430), p = new A.Panel(); p.update(1, 0, '', 1, 1286500, null, 9); p.update(1, 0, '', 1, 1286500, null, 9); g.drawImage(p.canvas, 139, 313, 322, 101); pairs.push([tex(bg), tex(small(A.playfield().off, 540, 1080)[0])]); flanks.push(tex(small(A.flank(), 512, 192)[0])); }
+    [[-820, 0], [820, 2], [-1640, 1]].forEach(([x, k]) => {
+      const m = new THREE.Group(); m.position.x = x; g.add(m); const [frontC, sideC] = k === 2 ? ['#10131c', '#a0a0a8'] : k ? ['#5e1b33', '#8a8088'] : ['#18485f', '#8a8088'], sideM = flat(flanks[k], { color: sideC }), body = [sideM, sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM, new THREE.MeshBasicMaterial({ color: frontC }), sideM], edge = new THREE.MeshBasicMaterial({ color: '#8b7a78' });
       const box = (w, h, d, px, y, z, mt, to = m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(px, y, z); to.add(b); };
       box(620, 400, 1160, 0, -170, 10, body); for (const s of [-1, 1]) { box(18, 12, 1170, s * 301, 36, 10, edge); for (const z of [-520, 560]) box(34, 600, 34, s * 285, -660, z, edge); } box(620, 12, 40, 0, 36, 590, edge);
-      const dr = new THREE.Mesh(new THREE.PlaneGeometry(330, 242), door); dr.position.set(0, -170, 592); m.add(dr);
+      const dr = new THREE.Mesh(new THREE.PlaneGeometry(330, 242), k === 2 ? flat(tex(root.Orbit.Art.door())) : door); dr.position.set(0, -170, 592); m.add(dr);
       const top = new THREE.Mesh(new THREE.PlaneGeometry(580, 1120).rotateX(-Math.PI / 2), flat(pairs[k][1])); top.position.set(0, 32, 0); m.add(top);
       const back = new THREE.Group(); back.position.set(0, 30, -574); back.rotation.x = -.16; m.add(back); box(632, 480, 90, 0, 240, -47, body, back);
       const glass = new THREE.Mesh(new THREE.PlaneGeometry(590, 440), flat(pairs[k][0])); glass.position.set(0, 240, 1); back.add(glass);
@@ -123,5 +125,5 @@ class Room {
     }
   }
 }
-root.Room = Room;
+root.Comet.Room = Room;
 })(self);

@@ -1,31 +1,26 @@
 /* Comet Rodeo: the canyon ramp, the bull, the lasso, meteor stones and the little bulbs. */
 (function (root) {
 'use strict';
-const T = Sim.TABLE, { C } = Art, OX = 270, OZ = 540, V = (x, y, h = 0) => new THREE.Vector3(x - OX, h, y - OZ);
+const { Sim, Art } = root.Comet, T = Sim.TABLE, { C } = Art, { V, OX, OZ, along, trough, wires } = root.Kit;
 class Toys {
   constructor(view) { this.v = view; this.t = 0; this.build(); }
   hdr(color, k, o = {}) { return new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), ...o }); }
   build() {
     const v = this.v, chrome = v.chrome, red = v.mat(C.red, { roughness: .3 }), cream = v.mat(C.cream, { roughness: .35 });
-    const curve = (L, side, up, from, to) => new THREE.CatmullRomCurve3(L.pts.filter((p, i) => p[3] >= from && p[3] <= to && (i % 3 === 0 || i === L.pts.length - 1)).map(p => { const q = Sim.onRail(L, Math.max(.1, Math.min(L.len - .1, p[3]))); return V(q.x - q.dy * side, q.y + q.dx * side, q.h + up); }));
-    const tube = (c, r, n = 90) => new THREE.TubeGeometry(c, n, r, 8), wire = [];
+    const wire = [];
     this.troughs = {}; this.signs = [];
     for (const [L, tint, label] of [[T.rails.canyon, '#ff7a1c', 'Canyon run'], [T.rails.comet, '#19b8c4', 'Comet trail'], [T.rails.lasso, null, '']]) {
       const end = L.len; let from = 0;
       if (tint) {
         // the trough you shoot into: clear coloured plastic with steel edges
-        const n = L.pts.findIndex(p => p[3] > L.crest - 60), pos = [], ix = [];
-        for (let i = 0; i <= n; i++) { const q = Sim.onRail(L, Math.max(.1, L.pts[i][3])), nx = -q.dy, ny = q.dx; for (const [s, u] of [[-22, 19], [-20, 1], [20, 1], [22, 19]]) pos.push(q.x + nx * s - OX, q.h + u, q.y + ny * s - OZ); if (i) for (let k = 0; k < 3; k++) { const a = (i - 1) * 4 + k, b = i * 4 + k; ix.push(a, b, a + 1, b, b + 1, a + 1); } }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals();
+        const n = L.pts.findIndex(p => p[3] > L.crest - 60), g = trough(L, L.pts[n][3]);
         const t = v.add(g, v.mat(tint, { roughness: .12, transparent: true, opacity: .42, side: THREE.DoubleSide, envMapIntensity: .9, emissive: tint, emissiveIntensity: .22 })); t.renderOrder = 4; this.troughs[L.name] = { m: t.material, glow: 0 };
-        from = L.pts[n][3] - 14; for (const s of [-22, 22]) wire.push(tube(curve(L, s, 19, 0, from + 16), 1.5, 50));
+        from = L.pts[n][3] - 14; for (const s of [-22, 22]) wire.push(along(L, s, 19, 0, from + 16, 1.5, 50));
         wire.push(new THREE.BoxGeometry(44, 1.4, 12).translate(L.pts[0][0] - OX, 1.2, L.mouth + 3 - OZ));
         const [c, h] = Art.canvas(400, 112); h.fillStyle = C.plum; h.beginPath(); h.roundRect(4, 4, 392, 104, 26); h.fill(); h.lineWidth = 8; h.strokeStyle = tint; h.stroke(); Art.text(h, label, 200, 60, 54, C.yellow, { f: 'Shrikhand' });
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(66, 18.5), new THREE.MeshBasicMaterial({ map: v.tex(c), transparent: true })), m = Sim.onRail(L, 34); sign.position.copy(V(m.x, m.y + 4, m.h + 30)); sign.rotation.x = -.6; v.table.add(sign); this.signs.push(sign);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(66, 18.5), new THREE.MeshBasicMaterial({ map: v.tex(c), transparent: true })), m = Engine.onRail(L, 34); sign.position.copy(V(m.x, m.y + 4, m.h + 30)); sign.rotation.x = -.6; v.table.add(sign); this.signs.push(sign);
       } else wire.push(new THREE.TorusGeometry(20, 1.6, 8, 32).rotateX(Math.PI / 2).translate(T.saucer.x - OX, 30, T.saucer.y - OZ));
-      // two wires to roll on, two to keep the ball in, and hoops to hold them
-      for (const [s, u] of [[-9, .6], [9, .6], [-15.5, 15], [15.5, 15]]) wire.push(tube(curve(L, s, u, from, end), 1.45, 110));
-      for (let d = from + 20; d < end - 6; d += 58) { const q = Sim.onRail(L, d); wire.push(new THREE.TorusGeometry(17, 1.4, 6, 18, Math.PI).rotateZ(Math.PI).rotateY(Math.atan2(q.dx, q.dy)).translate(q.x - OX, q.h + 14, q.y - OZ)); }
+      wire.push(...wires(L, from, end));
       if (tint) for (const y of [380, 500, 620]) { const p = L.pts.filter(p => p[3] > L.crest).reduce((a, b) => (Math.abs(b[1] - y) < Math.abs(a[1] - y) ? b : a)), x = p[0] > 253 ? 489 : 17; wire.push(new THREE.CylinderGeometry(2, 2, p[2] + 8, 8).translate(x - OX, (p[2] + 8) / 2, p[1] - OZ)); }
     }
     v.add(wire, chrome);
@@ -63,7 +58,7 @@ class Toys {
     const fire = [C.yellow, C.orange, C.cream], v = this.v, hot = [C.red, C.yellow, C.sky];
     if (e.type === 'bumper') { const b = T.bumpers[e.i]; this.ring(b.x, b.y, hot[e.i], e.lit ? 120 : 86, .42); }
     if (e.type === 'drop' || e.type === 'stand') this.ring(e.x, e.y, C.yellow, 50, .35);
-    if (e.type === 'ramp') { const L = T.rails[e.name], q = Sim.onRail(L, L.crest), hue = e.name === 'comet' ? C.sky : C.orange; this.troughs[e.name].glow = 1; this.ring(q.x, q.y, hue, 90, .6, q.h + 4); v.burst(q.x, q.y, q.h + 10, 16, [hue, C.cream], 240); }
+    if (e.type === 'ramp') { const L = T.rails[e.name], q = Engine.onRail(L, L.crest), hue = e.name === 'comet' ? C.sky : C.orange; this.troughs[e.name].glow = 1; this.ring(q.x, q.y, hue, 90, .6, q.h + 4); v.burst(q.x, q.y, q.h + 10, 16, [hue, C.cream], 240); }
     if (e.type === 'eject') v.burst(T.saucer.x, T.saucer.y, 40, 14, fire, 220);
     if (e.type === 'bullUp') { this.ring(T.bull.x, T.bull.y, C.red, 190, .9); v.burst(T.bull.x, T.bull.y, 8, 34, ['#8a4a38', C.orange, C.cream], 300); v.jolt += 6; }
     if (e.type === 'bullHit') { this.shudder = 1; this.ring(T.bull.x, T.bull.y, C.orange, 110, .45); v.burst(T.bull.x, T.bull.y + 20, 40, 16, fire, 330); v.jolt += 3.5; }
@@ -84,5 +79,5 @@ class Toys {
       const d = landed ? 0 : (1 - m.t / .8) * 1500; s.m.position.copy(V(m.x, m.y, landed ? 15 + (calm ? 0 : Math.sin(t * 3 + i) * 3) : 12)).addScaledVector(this.fall, d); s.tail.position.copy(s.m.position); s.m.rotation.set(t * 1.3 + i, t * 1.7, 0); s.halo.position.copy(V(m.x, m.y, 1.6)); const blink = m.t > 11 ? (Math.sin(t * 16) > 0 ? 1 : .2) : 1; s.halo.material.color.setRGB(3, 1, .22).multiplyScalar(landed ? (.8 + .25 * Math.sin(t * 5 + i)) * blink : m.t * .5); s.m.material.emissiveIntensity = (.9 + .4 * Math.sin(t * 5 + i)) * blink; });
   }
 }
-root.Toys = Toys;
+root.Comet.Toys = Toys;
 })(self);

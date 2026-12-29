@@ -2,7 +2,7 @@
    Each ball carries a small cube of pictures taken from where it is; two faces are refreshed every frame. */
 (function (root) {
 'use strict';
-const R = Sim.TABLE.R, SIZE = 160;
+const R = Engine.R, SIZE = 160;
 const vert = `
 varying vec3 vN, vW, vO; uniform mat3 roll;
 void main() { vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vO = roll * normalize(position); gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -41,13 +41,14 @@ class Steel {
     while (this.list.length < balls.length) this.make();
     const ax = new THREE.Vector3(), dq = new THREE.Quaternion(), m4 = new THREE.Matrix4();
     this.list.forEach((s, i) => {
-      const b = balls[i]; s.m.visible = !!b; if (!b) { s.fresh = true; return; }
+      const b = balls[i]; s.m.visible = !!b && !b.gone; if (!b || b.gone) { s.fresh = true; if (b) { s.x = b.x; s.y = b.y; } return; }
       const dx = b.x - s.x, dy = b.y - s.y, l = Math.hypot(dx, dy); s.x = b.x; s.y = b.y;
       if (l > .01 && l < 200) { ax.set(dy / l, 0, -dx / l); s.q.premultiply(dq.setFromAxisAngle(ax, l / R)); }
-      s.m.position.set(b.x - 270, R + (b.h || 0) - (b.held ? 7 : 0), b.y - 540);
+      s.m.position.set(b.x - 270, R + (b.h || 0) - (b.held && !b.locked ? 7 : 0), b.y - 540);
       const u = s.m.material.uniforms; u.roll.value.setFromMatrix4(m4.makeRotationFromQuaternion(dq.copy(s.q).invert())); u.heat.value += (heat - u.heat.value) * Math.min(1, dt * 3);
     });
   }
+  dispose() { for (const s of this.list) s.rt.dispose(); this.geo.dispose(); }
   // take the pictures; only two of the six directions each frame, turn by turn between the balls
   look() {
     const on = this.list.filter(s => s.m.visible); if (!on.length) return;

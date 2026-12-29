@@ -1,7 +1,7 @@
-/* Comet Rodeo: chimes, coils and rolling steel, all synthesised. */
+/* Coils, chimes and rolling steel, all synthesised. What each table does with them is in its own sound.js. */
 (function (root) {
 'use strict';
-let ac, out, roll, noise, bus, echo, band, muted = false, musicOn = true;
+let soft, side, ac, out, roll, noise, bus, echo, band, muted = false, musicOn = true;
 const last = {};
 function start() {
   if (!ac) {
@@ -22,17 +22,13 @@ function build(context, live) {
     for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < q.length; i++) { lp += ((Math.random() * 2 - 1) - lp) * .35; q[i] = lp * Math.pow(1 - i / q.length, 3.2); } }
     const verb = ac.createConvolver(); verb.buffer = ir; echo = ac.createGain(); echo.gain.value = .3; echo.connect(verb); verb.connect(out);
 
-    // the jukebox stands off to the right, so it is softened and comes from there
-    band = ac.createGain(); band.gain.value = musicOn ? .3 : 0; const soft = ac.createBiquadFilter(), side = ac.createStereoPanner(); soft.type = 'lowpass'; soft.frequency.value = 2600; side.pan.value = .3; band.connect(soft); soft.connect(side); side.connect(out); side.connect(echo);
+    // the music is softened and comes from wherever the table's kit puts it
+    band = ac.createGain(); band.gain.value = musicOn ? .3 : 0; soft = ac.createBiquadFilter(); side = ac.createStereoPanner(); soft.type = 'lowpass'; place(); band.connect(soft); soft.connect(side); side.connect(out); side.connect(echo);
     song.at = ac.currentTime + .4; song.step = 0; if (live) setInterval(() => { if (ac.state === 'running') { music(ac.currentTime + .35); others(); } }, 100);
 }
 
-/* ----- the jukebox: a slow desert tune, and a gallop for Stampede ----- */
+/* ----- music ----- */
 const song = { at: 0, step: 0, fast: false }, hz = n => 440 * Math.pow(2, (n - 69) / 12);
-const TUNE = [ // eight eighth-notes a bar, 0 is a rest; notes are MIDI numbers
-  [52, 0, 0, 55, 57, 0, 59, 0], [55, 0, 0, 52, 0, 0, 0, 0], [50, 0, 55, 0, 59, 0, 62, 0], [59, 0, 0, 57, 54, 0, 51, 0],
-  [52, 0, 0, 55, 57, 0, 59, 0], [57, 0, 54, 0, 50, 0, 0, 0], [52, 0, 55, 0, 60, 0, 59, 57], [54, 0, 0, 0, 47, 0, 51, 0]];
-const CHORDS = [[40, 52, 55, 59], [36, 52, 55, 60], [43, 50, 55, 59], [35, 51, 54, 57], [40, 52, 55, 59], [38, 50, 54, 57], [36, 52, 55, 60], [35, 51, 54, 57]];
 function pluck(n, t, len, vol, type, cut) {
   const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(hz(n) * 1.012, t); o.frequency.exponentialRampToValueAtTime(hz(n), t + .05);
   f.type = 'lowpass'; f.frequency.setValueAtTime(cut, t); f.frequency.exponentialRampToValueAtTime(cut * .3, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0005, t + len);
@@ -42,13 +38,7 @@ function pluck(n, t, len, vol, type, cut) {
 function brush(t, vol, freq, len) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; f.type = 'highpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(f); f.connect(g); g.connect(band); s.start(t, Math.random() * .8, len); }
 function music(until) {
   if (song.at < ac.currentTime - .5) song.at = ac.currentTime + .05;      // after a pause, carry on from now
-  while (song.at < until) {
-    const beat = song.fast ? .172 : .3, t = song.at, bar = (song.step >> 3) % 8, i = song.step % 8, c = CHORDS[bar], n = TUNE[bar][i], rest = (song.step >> 6) % 3 === 2 && !song.fast;
-    if (n && !rest) pluck(n, t, song.fast ? .45 : 1.3, .3, 'sawtooth', 1500);
-    if (song.fast) { if (i % 2 === 0) pluck(c[0] + (i % 4 ? 7 : 0), t, .2, .5, 'triangle', 900); brush(t, i % 2 ? .05 : .09, 3200, .05); if (i % 4 === 2) brush(t, .2, 1500, .09); }
-    else { if (i === 0 || i === 4) pluck(c[0] + (i ? 7 : 0), t, .7, .5, 'triangle', 700); if (i === 2 || i === 6) for (let k = 1; k < 4; k++) pluck(c[k], t + k * .012, .3, .075, 'triangle', 1800); if (i % 2 === 0) brush(t, i % 4 ? .06 : .03, 4200, .09); }
-    song.at += beat * (song.fast ? 1 : i % 2 ? .9 : 1.1); song.step++;
-  }
+  while (song.at < until) { song.at += kit.beat(song.at, song.step, song.fast); song.step++; }
 }
 // someone else is playing the machines on either side
 let nextOther = 0;
@@ -75,44 +65,27 @@ function click(freq, len, vol, at = 0) {
 function whoosh(a, b, len, vol) { if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 2.5; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(.0005, t); g.gain.exponentialRampToValueAtTime(vol * 2, t + len * .6); g.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(f); f.connect(g); g.connect(bus || out); s.start(t); s.stop(t + len); }
 // the bull: a rough low voice through a mouth that opens and closes
 function growl(f0, len, vol) { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), w = ac.createOscillator(), wg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * .8, t); o.frequency.linearRampToValueAtTime(f0 * 1.15, t + len * .3); o.frequency.linearRampToValueAtTime(f0 * .6, t + len); w.frequency.value = 27; wg.gain.value = f0 * .09; w.connect(wg); wg.connect(o.frequency); f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(900, t + len * .35); f.frequency.linearRampToValueAtTime(220, t + len); g.gain.setValueAtTime(.0005, t); g.gain.exponentialRampToValueAtTime(vol, t + .06); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(f); f.connect(g); g.connect(bus || out); o.start(t); w.start(t); o.stop(t + len); w.stop(t + len); }
-const LOW = 523.25, MID = 659.25, HIGH = 783.99, TOP = 1046.5;
-const run = (notes, gap, vol) => notes.forEach((n, i) => chime(n, vol, i * gap));
-const knock = at => { thump(190, .09, .9, at); click(1500, .05, .8, at); };
-const S = {
-  start: () => run([LOW, MID, HIGH, TOP, HIGH, TOP], .13, .22),
-  feed: () => { thump(120, .08, .4); click(900, .05, .25); },
-  plunge: e => { thump(90, .12, .5 + .3 * e.c); click(500, .1, .35); },
-  flip: () => { thump(150, .06, 1.2); click(2200, .03, .9); }, unflip: () => { thump(95, .05, .5); click(1200, .02, .35); },
-  bumper: e => { thump(130, .11, .8); click(700, .05, .4); chime(e.lit ? HIGH : MID, .2); if (e.lit) chime(TOP, .12, .05); },
-  sling: () => { thump(170, .07, .6); click(1300, .04, .4); chime(LOW, .14); },
-  drop: () => { click(1900, .05, .6); thump(240, .05, .4); chime(MID, .2); }, stand: () => { click(2400, .03, .4); chime(HIGH, .2); },
-  spin: e => { click(3200, .02, .25); chime(e.lit ? HIGH : LOW, .1); }, lane: () => { click(2800, .02, .2); chime(MID, .2); chime(HIGH, .16, .07); },
-  roll: e => { click(2800, .02, .2); chime(e.kind === 'out' ? LOW : MID, .18); },
-  saucer: () => { thump(110, .1, .5); chime(HIGH, .18, .1); }, eject: () => { thump(140, .1, .8); click(1000, .06, .4); },
-  award: () => run([LOW, MID, HIGH, LOW, MID, HIGH, TOP], .08, .2), bankUp: () => { thump(120, .12, .7); click(800, .08, .4); },
-  stampede: () => { for (let i = 0; i < 18; i++) thump(i % 3 ? 95 : 130, .06, .55, i * .11); run([LOW, LOW, MID, LOW, HIGH, MID, LOW, HIGH, TOP], .2, .2); },
-  jackpot: () => { knock(0); run([TOP, HIGH, TOP, HIGH, TOP, HIGH, TOP], .09, .22); }, knock: () => { knock(0); knock(.22); },
-  bonus: () => chime(MID, .18), drain: () => { thump(80, .25, .5); }, saved: () => run([HIGH, TOP], .1, .18),
-  warn: () => { thump(70, .3, .7); }, tilt: () => { thump(60, .7, .9); click(200, .4, .5); }, nudge: () => { thump(65, .12, .5); click(300, .08, .3); },
-  rampIn: () => { click(900, .18, .3); thump(180, .12, .3); }, rampFail: () => thump(120, .15, .3), railEnd: () => { click(2600, .05, .5); click(1900, .06, .4, .06); thump(150, .06, .5); },
-  ramp: () => { run([MID, HIGH, TOP, 1318.5], .07, .2); whoosh(500, 3200, .5, .22); }, combo: e => run([LOW, MID, HIGH, TOP, 1318.5, 1568].slice(0, 2 + Math.min(4, e.n)), .06, .22),
-  bullUp: () => { growl(92, 1.1, .5); thump(55, .8, .9); }, bullHit: e => { growl(120 + e.n * 14, .4, .4); thump(90, .14, 1); chime(HIGH, .2); }, bullDown: () => growl(70, .6, .2), tamed: () => { knock(0); knock(.16); run([LOW, MID, HIGH, TOP, HIGH, TOP, 1318.5, 1568], .09, .24); growl(150, .7, .3); },
-  shower: () => run([1568, 1318.5, TOP, HIGH, MID, LOW], .07, .14), fall: () => whoosh(3400, 260, .8, .16), impact: () => { thump(62, .5, 1.1); click(320, .3, .6); }, grab: () => { chime(TOP, .2); chime(1318.5, .2, .06); chime(1568, .18, .12); },
-  noon: () => { for (let i = 0; i < 4; i++) for (const [m, v] of [[1, .3], [2.4, .16], [3, .1], [4.5, .06]]) chime(196 * m, v, i * .75); for (let i = 0; i < 26; i++) thump(i % 3 ? 95 : 130, .06, .5, i * .11); },
-  over: () => run([TOP, HIGH, MID, LOW], .2, .2), clack: e => click(4200, .02, Math.min(.5, e.v / 1200)),
-  knockWall: e => click(1700, .02, Math.min(.22, e.v / 5000)), rubber: e => thump(200, .03, Math.min(.25, e.v / 5000)), gate: () => click(3600, .03, .18),
-};
+// a plain electronic tone that slides from one pitch to another
+function zap(a, b, len, vol, type = 'square', at = 0) { if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); f.type = 'lowpass'; f.frequency.value = 3800; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.setValueAtTime(vol, t + len * .5); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(f); f.connect(g); g.connect(bus || out); o.start(t); o.stop(t + len); }
+// a chord held under the tune, and a drum
+function pad(notes, t, len, vol) { const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1500, t + len * .6); f.frequency.linearRampToValueAtTime(500, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * .25); g.gain.linearRampToValueAtTime(0, t + len); f.connect(g); g.connect(band); for (const n of notes) for (const d of [-6, 6]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = d; o.connect(f); o.start(t); o.stop(t + len); } }
+function drum(t, f, len, vol) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .3, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g); g.connect(band); o.start(t); o.stop(t + len); }
+
+// each table has its own voice and its own tune: S, sounds by event; beat(t, step, fast), plays one step and says how long it lasts
+const kits = {}, tools = { chime, thump, click, whoosh, growl, zap, pluck, brush, pad, drum }; let kit;
+function use(id) { kit = kits[id](tools); song.step = 0; song.fast = false; place(); }
+function place() { if (soft && kit) { soft.frequency.value = kit.cut; side.pan.value = kit.pan; } }
 function play(e) {
-  if (!ac || muted || !S[e.type]) return;
+  if (!ac || muted || !kit.S[e.type]) return;
   if (ac.currentTime - (last[e.type] || -1) < .025) return;
   last[e.type] = ac.currentTime;
   // each sound comes from its place on the table
-  bus = ac.createStereoPanner(); bus.pan.value = Math.max(-1, Math.min(1, (e.x - 270) / 270)) * .7; bus.connect(out); bus.connect(echo); S[e.type](e); bus = null;
+  bus = ac.createStereoPanner(); bus.pan.value = Math.max(-1, Math.min(1, (e.x - 270) / 270)) * .7; bus.connect(out); bus.connect(echo); kit.S[e.type](e); bus = null;
 }
 function rolling(speed, x = 270, wire = false) { if (roll) { roll.pan.pan.setTargetAtTime((x - 270) / 270 * .7, ac.currentTime, .05); roll.g.gain.setTargetAtTime(Math.min(.12, speed / 14000), ac.currentTime, .05); roll.f.frequency.setTargetAtTime((wire ? 1100 : 180) + speed * (wire ? .9 : .22), ac.currentTime, .05); } }
 function mute(m) { muted = m; if (out) out.gain.value = m ? 0 : .8; }
 function setMusic(on) { musicOn = on; if (band) band.gain.setTargetAtTime(on ? .3 : 0, ac.currentTime, .1); }
 function gallop(on) { if (song.fast !== on) { song.fast = on; song.step = 0; } }
 function hush(on) { if (ac) (on ? ac.suspend() : ac.resume()).catch(() => {}); }
-root.Sound = { start, play, rolling, mute, music: setMusic, gallop, hush, build, tune: music };
+root.Sound = { kits, use, start, play, rolling, mute, music: setMusic, gallop, hush, build, tune: music };
 })(self);

@@ -1,7 +1,7 @@
 /* Plays the table without a screen: node pinball/tests/check.cjs [games] [seed] [-v]
    A simple bot flips when the ball reaches a flipper. Fails if a ball leaves the table,
    gets stuck, or if any shot on the table cannot be made. */
-const { Game, TABLE: T } = require('../js/sim.js');
+const { Game, TABLE: T } = require('../js/comet/sim.js');
 const N = +process.argv[2] || 30;
 let seed = +process.argv[3] || 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const fail = [], ok = (c, m) => { if (!c && !fail.includes(m)) fail.push(m); };
