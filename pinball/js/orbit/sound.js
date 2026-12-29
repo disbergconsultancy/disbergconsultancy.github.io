@@ -25,7 +25,7 @@ const S = {
   multiball: () => { boom(1); for (let i = 0; i < 4; i++) { zap(330, 880, .26, .13, 'sawtooth', i * .36); zap(880, 330, .12, .09, 'sawtooth', .26 + i * .36); } },
   jackpot: () => { boom(.8); run('AEAEAE', .07, .14); }, superjackpot: () => { boom(1.1); run('acegACEACEAE', .075, .15); zap(60, 700, 1.1, .16, 'sawtooth'); whoosh(200, 4000, 1.2, .4); }, calm: () => run('ged', .16, .09),
   liftoff: () => { for (let i = 0; i < 3; i++) zap(N.a, N.a, .12, .16, 'square', i * .6); zap(N.A, N.A, .5, .16, 'square', 1.8); setBoom(); },
-  over: () => run('AgecA'.slice(0, 4), .2, .11), clack: e => click(4200, .02, Math.min(.5, e.v / 1200)), knockWall: e => click(1700, .02, Math.min(.22, e.v / 5000)), rubber: e => thump(200, .03, Math.min(.25, e.v / 5000)),
+  over: () => run('AgecA'.slice(0, 4), .2, .11), clack: e => click(4200, .02, Math.min(.5, e.v / 1200)), knockWall: e => { click(1350, .025, Math.min(.22, e.v / 5000)); thump(125, .06, Math.min(.3, e.v / 3200)); }, rubber: e => thump(150, .05, Math.min(.25, e.v / 5000)),
 };
 function pulse(n) { for (let i = 0; i < n; i++) thump(55, .16, .7, i * .2); }
 // the rocket: a long roar that grows and then leaves

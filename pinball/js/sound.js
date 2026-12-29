@@ -82,7 +82,7 @@ function play(e) {
   // each sound comes from its place on the table
   bus = ac.createStereoPanner(); bus.pan.value = Math.max(-1, Math.min(1, (e.x - 270) / 270)) * .7; bus.connect(out); bus.connect(echo); kit.S[e.type](e); bus = null;
 }
-function rolling(speed, x = 270, wire = false) { if (roll) { roll.pan.pan.setTargetAtTime((x - 270) / 270 * .7, ac.currentTime, .05); roll.g.gain.setTargetAtTime(Math.min(.12, speed / 14000), ac.currentTime, .05); roll.f.frequency.setTargetAtTime((wire ? 1100 : 180) + speed * (wire ? .9 : .22), ac.currentTime, .05); } }
+function rolling(speed, x = 270, wire = false) { if (roll) { roll.pan.pan.setTargetAtTime((x - 270) / 270 * .7, ac.currentTime, .05); roll.g.gain.setTargetAtTime(Math.min(.15, speed / 11500), ac.currentTime, .05); roll.f.frequency.setTargetAtTime((wire ? 950 : 130) + speed * (wire ? .8 : .17), ac.currentTime, .05); } }
 function mute(m) { muted = m; if (out) out.gain.value = m ? 0 : .8; }
 function setMusic(on) { musicOn = on; if (band) band.gain.setTargetAtTime(on ? .3 : 0, ac.currentTime, .1); }
 function gallop(on) { if (song.fast !== on) { song.fast = on; song.step = 0; } }

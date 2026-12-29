@@ -30,7 +30,7 @@ const S = {
   shower: () => run([1568, 1318.5, TOP, HIGH, MID, LOW], .07, .14), fall: () => whoosh(3400, 260, .8, .16), impact: () => { thump(62, .5, 1.1); click(320, .3, .6); }, grab: () => { chime(TOP, .2); chime(1318.5, .2, .06); chime(1568, .18, .12); },
   noon: () => { for (let i = 0; i < 4; i++) for (const [m, v] of [[1, .3], [2.4, .16], [3, .1], [4.5, .06]]) chime(196 * m, v, i * .75); for (let i = 0; i < 26; i++) thump(i % 3 ? 95 : 130, .06, .5, i * .11); },
   over: () => run([TOP, HIGH, MID, LOW], .2, .2), clack: e => click(4200, .02, Math.min(.5, e.v / 1200)),
-  knockWall: e => click(1700, .02, Math.min(.22, e.v / 5000)), rubber: e => thump(200, .03, Math.min(.25, e.v / 5000)), gate: () => click(3600, .03, .18),
+  knockWall: e => { click(1350, .025, Math.min(.22, e.v / 5000)); thump(125, .06, Math.min(.3, e.v / 3200)); }, rubber: e => thump(150, .05, Math.min(.25, e.v / 5000)), gate: () => click(3600, .03, .18),
 };
 function beat(t, step, fast) {
   const len = fast ? .172 : .3, bar = (step >> 3) % 8, i = step % 8, c = CHORDS[bar], n = TUNE[bar][i], rest = (step >> 6) % 3 === 2 && !fast;

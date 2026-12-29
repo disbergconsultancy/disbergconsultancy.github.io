@@ -5,7 +5,8 @@
 'use strict';
 
 const W = 540, H = 1080, R = 13.5;
-const GRAVITY = 960, DT = 1 / 1000, MAX_SPEED = 3000;
+const GRAVITY = 1040, DT = 1 / 1000, MAX_SPEED = 3000;
+const DEAD = .9, LIFT = Math.sqrt(GRAVITY / 960);   // how heavy the ball feels: what is left of every bounce, and what the plunger and the pins add to still get it there
 const CX = 253;                       // centre line between the flippers
 const mx = x => 2 * CX - x;           // mirror across it
 const HOME = { x: 517, y: 1000 };     // ball resting on the plunger
@@ -149,7 +150,7 @@ class Game {
   pinned(b) {
     const i = b.x < CX ? 0 : 1; if (this.tilted || !this.pins[i] || b.vy < 0) return;
     if (this.saveT <= 0) this.pins[i] = false;             // while the ball is safe anyway it costs nothing
-    b.x = i ? mx(PIN.x) : PIN.x; b.y = PIN.y; b.vx = (i ? -1 : 1) * this.rand() * 14; b.vy = -((this.T.pins || PIN.v)[i] + this.rand() * 180); b.slings = 0;
+    b.x = i ? mx(PIN.x) : PIN.x; b.y = PIN.y; b.vx = (i ? -1 : 1) * this.rand() * 14; b.vy = -((this.T.pins || PIN.v)[i] + this.rand() * 180) * LIFT; b.slings = 0;
     this.emit('pin', { i, left: this.pins[i] }); this.say(this.words.pin, 1.8); this.pinUsed(i);
   }
   pinUsed() {}
@@ -175,7 +176,7 @@ class Game {
     this.pulling = false;
     const b = this.laneBall(), c = this.pull;
     this.emit('plunge', { c });
-    if (b && c > .03) b.vy = -(700 + 1500 * c);
+    if (b && c > .03) b.vy = -(700 + 1500 * c) * LIFT;
     this.pull = 0;
   }
   laneBall() { return this.balls.find(b => b.x > 498 && b.y > HOME.y - 30 && Math.abs(b.vy) < 120); }
@@ -323,18 +324,17 @@ class Game {
       }
       if (d >= reach || d === 0) continue;
       nx /= d; ny /= d;
-      const v = this.bounce(b, nx, ny, reach - d, s.e, s.mu, 0, 0);
+      const v = this.bounce(b, nx, ny, reach - d, s.e * DEAD, s.mu, 0, 0);
       if (s.gate) b.gated = true;
       if (v > 60 && !s.on) this.emit('knockWall', { v });
       if (!s.on) continue;
-      if (s.on === 'bumper' && !this.tilted) { this.kick(b, nx, ny, 720); b.slings = 0; }
+      if (s.on === 'bumper' && !this.tilted) { this.kick(b, nx, ny, 690); this.scatter(b, .3); b.slings = 0; }
       if (s.on === 'sling') {
         if (v < 70 || this.tilted) continue;
-        // a real kicker is never twice the same, and tires, so the ball cannot rally between the two for ever
+        // it tires, so the ball cannot rally between the two for ever
         b.slings = (b.slings || 0) + 1;
-        this.kick(b, nx, ny, Math.max(220, 600 - 45 * b.slings));
-        const a = (this.rand() - .5) * .5, c = Math.cos(a), q = Math.sin(a);
-        [b.vx, b.vy] = [b.vx * c - b.vy * q, b.vx * q + b.vy * c];
+        this.kick(b, nx, ny, Math.max(210, 565 - 45 * b.slings));
+        this.scatter(b, .5);
       }
       if (v > 0 && !this.tilted) { this.hit(s, b, v); b.last = s; b.lastT = this.t; }
     }
@@ -349,7 +349,7 @@ class Game {
 
     if (b.auto && b.x > 498 && b.y > HOME.y - 20) {
       b.wait -= DT;
-      if (b.wait <= 0) { b.auto = false; b.vy = -(1850 + this.rand() * 350); this.emit('plunge', { c: 1 }); }
+      if (b.wait <= 0) { b.auto = false; b.vy = -(1850 + this.rand() * 350) * LIFT; this.emit('plunge', { c: 1 }); }
     }
   }
 
@@ -380,6 +380,9 @@ class Game {
     if (vn < want) { b.vx += nx * (want - vn); b.vy += ny * (want - vn); }
   }
 
+  // a real kicker is never twice the same: without this a ball can circle between three bumpers for ever
+  scatter(b, k) { const a = (this.rand() - .5) * k, c = Math.cos(a), q = Math.sin(a); [b.vx, b.vy] = [b.vx * c - b.vy * q, b.vx * q + b.vy * c]; }
+
   hitFlippers(b) {
     for (const f of this.flippers) {
       if (b.y < f.y - 80 || b.y > f.y + 80) continue;
@@ -390,7 +393,7 @@ class Game {
       if (d >= R + r || d === 0) continue;
       nx /= d; ny /= d;
       const w = f.om * f.sign, qx = px + nx * r - f.x, qy = py + ny * r - f.y;
-      const v = this.bounce(b, nx, ny, R + r - d, f.om < 0 ? .12 : .32, .12, -w * qy, w * qx);
+      const v = this.bounce(b, nx, ny, R + r - d, f.om < 0 ? .12 : .3, .12, -w * qy, w * qx);
       b.slings = 0;
       if (v > 120) this.emit('rubber', { v });
     }
