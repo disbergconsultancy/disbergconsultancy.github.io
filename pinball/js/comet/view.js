@@ -16,17 +16,17 @@ class View extends Stage {
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = 1.5; sun.shadow.camera.near = 500; sun.shadow.camera.far = 2300; S.add(sun, sun.target);
     this.flash = new THREE.PointLight('#ffb040', 0, 900, 1.2); this.flash.position.set(0, 230, 60); this.table.add(this.flash);
 
-    const chrome = this.chrome = this.mat('#cdd2d6', { metalness: 1, roughness: .22 }), plum = this.mat(C.plum, { roughness: .75, envMapIntensity: .08 }), cream = this.mat(C.cream),
+    const chrome = this.metal = this.chrome = this.mat('#cdd2d6', { metalness: 1, roughness: .22 }), plum = this.mat(C.plum, { roughness: .75, envMapIntensity: .08 }), cream = this.mat(C.cream),
       white = this.mat('#fff8ea', { roughness: .7 }), red = this.mat(C.red, { roughness: .35 }), yellow = this.mat(C.yellow, { roughness: .35 }), wood = this.mat('#c9402c', { roughness: .4, emissive: '#c9402c', emissiveIntensity: .42 });
 
-    const pf = this.add(new THREE.PlaneGeometry(T.W, T.H).rotateX(-Math.PI / 2), this.mat('#fff', { map: field, roughness: .55, envMapIntensity: .1, emissive: '#fff', emissiveMap: field, emissiveIntensity: .1 }), { cast: false }); pf.position.y = 0;
+    const pf = this.lacquer = this.add(new THREE.PlaneGeometry(T.W, T.H).rotateX(-Math.PI / 2), this.mat('#fff', { wear: { grime: .3, scratch: .08 }, map: field, roughness: .5, envMapIntensity: .1, emissive: '#fff', emissiveMap: field, emissiveIntensity: .1 }), { cast: false }); pf.position.y = 0;
 
     // outside: walls, arch, cabinet
     const inner = [[14, 1090], ...T.arch, [536, 1090]];
     this.add(slab([[-16, 1090], [-16, -14], [556, -14], [556, 1090], ...inner.reverse()], 32), plum);
     this.add([new THREE.BoxGeometry(14, 60, 1130).translate(-OX - 23, 12, 0), new THREE.BoxGeometry(14, 60, 1130).translate(OX + 23, 12, 0)], wood);
-    this.add([new THREE.BoxGeometry(20, 7, 1130).translate(-OX - 23, 45, 0), new THREE.BoxGeometry(20, 7, 1130).translate(OX + 23, 45, 0), ], chrome);
-    this.add(new THREE.BoxGeometry(626, 9, 40).translate(0, 44, OZ + 42), this.mat('#8d959b', { metalness: 1, roughness: .48 }));
+    this.add([new THREE.BoxGeometry(20, 7, 1130).translate(-OX - 23, 45, 0), new THREE.BoxGeometry(20, 7, 1130).translate(OX + 23, 45, 0)], this.mat('#b4babf', { wear: { grime: .3, scratch: .12, brush: .5 }, metalness: 1, roughness: .32 }));
+    this.add(new THREE.BoxGeometry(626, 9, 40).translate(0, 44, OZ + 42), this.mat('#aab0b6', { wear: { grime: .3, scratch: .12, brush: .5, along: 'x' }, metalness: 1, roughness: .36 }));
     this.add([new THREE.BoxGeometry(612, 430, 1150).translate(0, -230, 10)], wood);
     this.add([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.BoxGeometry(36, 560, 36).translate(x * 282, -672, z * 545 + 10)), chrome);
     const badge = this.add(new THREE.PlaneGeometry(330, 242).translate(0, -190, OZ + 47), this.mat('#fff', { map: this.doorTex = this.tex(Art.door()), emissive: '#fff', emissiveMap: this.doorTex, emissiveIntensity: .5 })); badge.castShadow = false;
@@ -40,14 +40,14 @@ class View extends Stage {
     const posts = [];
     for (const t of [T.slingL, T.slingR]) for (const p of t) posts.push(new THREE.CylinderGeometry(4, 4, 34, 12).translate(p[0] - OX, 17, p[1] - OZ));
     for (const g of [T.guideL, T.guideR]) posts.push(new THREE.CylinderGeometry(6, 6, 24, 14).translate(g[0][0] - OX, 12, g[0][1] - OZ));
-    this.add(posts, white);
+    this.add(posts, white); this.add([T.slingL, T.slingR].flat().flatMap(p => [new THREE.CylinderGeometry(4.6, 4.6, 2.6, 6).translate(p[0] - OX, 39, p[1] - OZ), new THREE.CylinderGeometry(5.6, 5.6, 1, 16).translate(p[0] - OX, 37.6, p[1] - OZ)]), chrome);
 
     // slingshots: rubber ring, a kicking side, and the plastic above
     this.slings = [T.slingL, T.slingR].map((t, i) => {
       this.add(band([t[0], t[1], t[2]], 3.6, 14), white);
       const a = t[0], b = t[2], m = this.add(band([a, b], 3.6, 14), white), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), s = i ? -1 : 1;
       m.userData = { nx: s * dy / l, ny: -s * dx / l, k: 0 };
-      const g = slab(t, 2, 34, 0), xs = g.attributes.position, uv = [];
+      const g = slab(t, 2, 34, 1.6), xs = g.attributes.position, uv = [];
       for (let j = 0; j < xs.count; j++) { const x = xs.getX(j) + OX, y = xs.getZ(j) + OZ; uv.push((i ? 2 * T.CX - x : x) / 50 - 106 / 50, 1 - (y - 745) / 125); }
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       const p = this.add(g, this.mat('#fff', { map: this.tex(Art.slingArt()), roughness: .5, emissive: '#ffd27a', emissiveIntensity: 0 })); m.userData.plastic = p; return m;
@@ -81,16 +81,17 @@ class View extends Stage {
     // flippers
     const F = T.flipper, fs = new THREE.Shape(), off = Math.asin((F.r1 - F.r2) / F.len);
     fs.absarc(0, 0, F.r1, Math.PI / 2 - off, Math.PI * 1.5 + off, false); fs.absarc(F.len, 0, F.r2, -Math.PI / 2 + off, Math.PI / 2 - off, false);
-    const up = (h, y) => new THREE.ExtrudeGeometry(fs, { depth: h, bevelEnabled: false, curveSegments: 20 }).rotateX(-Math.PI / 2).translate(0, y, 0);
+    const up = (h, y) => new THREE.ExtrudeGeometry(fs, { depth: h - 2, bevelEnabled: true, bevelSize: .01, bevelThickness: 1, bevelSegments: 1, curveSegments: 20 }).rotateX(-Math.PI / 2).translate(0, y, 0);
     this.flippers = [0, 1].map(i => {
       const g = new THREE.Group(); g.position.copy(V(i ? F.xr : F.xl, F.y)); this.table.add(g);
-      this.add(up(13, 6), red, { to: g }); const top = this.add(up(9, 17), cream, { to: g }); top.scale.set(.93, 1, .74); this.add(new THREE.CylinderGeometry(5, 5, 4, 20).translate(0, 28, 0), yellow, { to: g }); return g;
+      this.add(up(13, 6), red, { to: g });
+      const s2 = new THREE.Shape(), k = 1.8; s2.absarc(0, 0, F.r1 - k, Math.PI / 2 - off, Math.PI * 1.5 + off, false); s2.absarc(F.len, 0, F.r2 - k, -Math.PI / 2 + off, Math.PI / 2 - off, false); this.add(new THREE.ExtrudeGeometry(s2, { depth: 6, bevelEnabled: true, bevelSize: 1.6, bevelThickness: 1.6, bevelSegments: 3, curveSegments: 20 }).rotateX(-Math.PI / 2).translate(0, 19, 0), cream, { to: g }); this.add(new THREE.CylinderGeometry(5.4, 5.4, 3, 24).translate(0, 28, 0), yellow, { to: g }); this.add(new THREE.CylinderGeometry(3, 3, 1.8, 6).translate(0, 30.2, 0), chrome, { to: g }); return g;
     });
 
     // apron and plunger
     const at = this.tex(Art.apron()), ag = slab([[14, 952], [172, 1034], [334, 1034], [492, 952], [492, 1082], [14, 1082]], 3, 31), ap = ag.attributes.position, uv = [];
     for (let j = 0; j < ap.count; j++) uv.push((ap.getX(j) + OX - 14) / 478, 1 - (ap.getZ(j) + OZ - 952) / 130);
-    ag.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); this.add(ag, this.mat('#fff', { map: at, roughness: .3 }));
+    ag.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); this.add(ag, this.mat('#fff', { map: at, roughness: .42 }));
     this.plunger = this.add([new THREE.CylinderGeometry(9, 9, 6, 20).rotateX(Math.PI / 2).translate(0, 14, 3), new THREE.CylinderGeometry(3, 3, 130, 12).rotateX(Math.PI / 2).translate(0, 14, 70)], chrome); this.plunger.position.copy(V(517, 1014));
     this.knob = this.add(new THREE.SphereGeometry(17, 24, 16), red); this.knob.position.copy(V(517, 1150, 14));
 

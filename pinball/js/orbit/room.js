@@ -25,6 +25,8 @@ class Room {
     // two walls of lamps, blurred by distance; the far ones are smaller and dimmer
     const r = dice(41); this.lamps = [];
     for (let i = 0; i < 170; i++) { const near = r() < .3, side = r() < .5 ? -1 : 1, x = side * (near ? 1500 + r() * 2500 : 300 + r() * 6500), y = -700 + Math.pow(r(), 1.4) * 2500, s = near ? 90 + r() * 120 : 36 + r() * 70; const m = plane(s, s, light(bokehMap, HUES[Math.floor(r() * HUES.length)], .1 + r() * .34), x, y, near ? -1500 : -2900); m.userData = { o: m.material.opacity, p: r() * 9, w: .3 + r() * 1.6 }; this.lamps.push(m); }
+    // while you play, the lights of the hall are pools of colour on the floor beside you
+    this.pools = []; for (let i = 0; i < 56; i++) { const s = i % 2 ? 1 : -1, w = 90 + r() * 190, p = plane(w, w, light(bokehMap, HUES[Math.floor(r() * HUES.length)], 0), s * (430 + Math.pow(r(), 1.3) * 1500), FLOOR + 240 + r() * 300, -1400 + r() * 2000, -Math.PI / 2); p.userData = { o: .16 + r() * .42, p: r() * 9, w: .3 + r() }; this.pools.push(p); }
     // strip lights along the ceiling, running away from you
     for (const [x, c] of [[-1500, '#5a8aff'], [1500, '#ff4a8a'], [-2400, '#ff4a8a'], [2400, '#38c9e0']]) { plane(26, 5200, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.7), side: THREE.DoubleSide }), x, 1900, -400, Math.PI / 2); plane(420, 5200, light(glowMap, c, .35), x, 1895, -400, Math.PI / 2); }
 
@@ -47,8 +49,10 @@ class Room {
   }
   update(t, dt, wild, calm, light, game) {
     // once you play, the machines around you fade into the dark
-    this.near = (this.near === undefined ? 1 : this.near) + ((game && game.state === 'play' ? .3 : 1) - (this.near === undefined ? 1 : this.near)) * Math.min(1, dt * 1.6); this.edge.color.copy(this.edge0).multiplyScalar(this.near); for (const o of this.others) { o.body.color.copy(o.c[0]).multiplyScalar(this.near); o.face.color.copy(o.c[1]).multiplyScalar(this.near); o.t.material.color.setScalar(.36 * this.near); }
-    this.level = (this.level === undefined ? 1 : this.level) + (light - (this.level === undefined ? 1 : this.level)) * Math.min(1, dt * 2); if (calm) return;
+    this.near = (this.near === undefined ? 1 : this.near) + ((game && game.state === 'play' ? .5 : 1) - (this.near === undefined ? 1 : this.near)) * Math.min(1, dt * 1.6); this.edge.color.copy(this.edge0).multiplyScalar(this.near); for (const o of this.others) { o.body.color.copy(o.c[0]).multiplyScalar(this.near); o.face.color.copy(o.c[1]).multiplyScalar(this.near); o.t.material.color.setScalar(.36 * this.near); }
+    this.level = (this.level === undefined ? 1 : this.level) + (light - (this.level === undefined ? 1 : this.level)) * Math.min(1, dt * 2);
+    { const v = Math.max(0, (1 - this.near) * 2); for (const p of this.pools) { const u = p.userData; p.visible = v > .02; p.material.opacity = v * u.o * (calm ? .85 : wild ? .6 + .7 * Math.abs(Math.sin(t * 4 * u.w + u.p)) : .8 + .2 * Math.sin(t * u.w + u.p)); } }
+    if (calm) return;
     for (const m of this.lamps) { const u = m.userData; m.material.opacity = u.o * (wild ? .6 + .7 * Math.abs(Math.sin(t * 5 * u.w + u.p)) : .8 + .25 * Math.sin(t * u.w + u.p)); }
     for (const o of this.others) { const v = .82 + .12 * Math.sin(t * 1.3 + o.p) + (Math.sin(t * 7.3 + o.p * 3) * Math.sin(t * .63 + o.p) > .8 ? .15 : 0); o.f.material.color.setScalar(v * .8); o.t.material.color.setScalar(v * .36 * this.level * this.near); o.h.material.opacity = .24 * v; }
     this.dust.position.set(Math.sin(t * .11) * 60, Math.sin(t * .17) * 40, Math.cos(t * .09) * 60);

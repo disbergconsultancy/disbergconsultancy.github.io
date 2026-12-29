@@ -76,7 +76,7 @@ lamp('jackpot', 420, 449, 29, C.yellow, 'Jackpot', { pill: 9 });
 lamp('ramp', 363, 487, 16, C.orange, '', { arrow: true }); lamp('trail', 253, 497, 7, C.orange, ''); lamp('orbit', 39, 530, 9, C.sky, '');
 lamp('doneS', 203, 812, 11, C.red, '', { star: true, tag: 'Stampede' }); lamp('doneB', 253, 829, 11, C.yellow, '', { star: true, tag: 'Bull ride' }); lamp('doneM', 303, 812, 11, C.sky, '', { star: true, tag: 'Meteors' });
 lamp('spinner', 39, 462, 16, C.red, '', { arrow: true });
-lamp('rescue0', 36, 768, 12, C.sky, '', { star: true }); lamp('rescue1', 470, 768, 12, C.sky, '', { star: true });
+lamp('pin0', 36, 768, 12, C.sky, '', { star: true }); lamp('pin1', 470, 768, 12, C.sky, '', { star: true });
 lamp('again', 253, 882, 19, C.red, '', { again: true });
 
 function drawLamp(g, l, on) {
@@ -121,7 +121,7 @@ function playfield() {
   tag('Lasso', 418, 380, 12, 'center', C.yellow);
   tag('1,000', 39, 498, 10.5); tag('when lit', 39, 510, 8.5);
   g.save(); g.translate(40, 586); g.rotate(-Math.PI / 2); tag('Lights spinner', 0, 0, 10); g.restore();
-  for (const x of [36, 470]) { tag('Rescue', x, 791, 8.5); star(g, x, 816, 6, 4, .3); g.fillStyle = C.yellow; g.fill(); }
+  for (const x of [36, 470]) { tag('Pin', x, 791, 8.5); star(g, x, 816, 6, 4, .3); g.fillStyle = C.yellow; g.fill(); }
   for (const x of [82, 424]) { star(g, x, 816, 6, 4, .3); g.fillStyle = C.yellow; g.fill(); }
   tag('Bonus x 1,000', 253, 738, 10);
   tag('Lights', 444, 560, 9.5); tag('bumpers', 444, 571, 9.5);
@@ -130,7 +130,7 @@ function playfield() {
   for (let y = 430; y < 960; y += 62) { path(g, [[517, y], [527, y + 20], [517, y + 14], [507, y + 20]]); g.fill(); }
   lamps.forEach(l => drawLamp(g, l, false));
   const [d, h] = canvas(T.W * k, T.H * k); h.scale(k, k); lamps.forEach(l => drawLamp(h, l, true));
-  return { off: c, on: d };
+  Real.age(g, T.W, T.H, 1); return { off: c, on: d };
 }
 
 function backglass() {

@@ -5,9 +5,9 @@
 const OX = Engine.W / 2, OZ = Engine.H / 2, V = (x, y, h = 0) => new THREE.Vector3(x - OX, h, y - OZ);
 
 function merge(list) {
-  const pos = [], nor = [];
-  for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
-  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return m;
+  const pos = [], nor = [], uv = [], flat = list.every(g => g.attributes.uv);
+  for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); if (flat) uv.push(...g.attributes.uv.array); }
+  const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (flat) m.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return m;
 }
 // upright strip along a line of points
 function rail(pts, r, h, y0 = 0) {
@@ -54,19 +54,32 @@ function wires(L, from, end) {
 
 class Stage {
   // each table brings: kit { T, Art, Room, Toys, panel size }, build(), animate(), and the look of its light
-  style() { return { trail: '#fff', trailHot: '#ff7a2a', glass: .085, lit: [1.45, 1.4, 1.25], fog: 0, focus: [[240, 210], [540, 210], [240, 580], [540, 580]], focusFrom: -.3, bloom: .8,
+  style() { return { trail: '#fff', trailHot: '#ff7a2a', glass: .035, expose: 1.3, lacquer: 1.5, metal: 1, lit: [1.45, 1.4, 1.25], fog: 0, focus: [[240, 210], [540, 210], [240, 580], [540, 580]], focusFrom: -.3, bloom: .7,
     env: [['#cdb9a2', .75, 20, 12, 20, 0, 5, 0], ['#fff4dc', 9, 5, .1, 1.2, -2, 8, -2], ['#fff4dc', 7, 1, .1, 6, 4, 8, 1], ['#ff7a4a', 1.6, 8, 4, .1, 0, 4, -9]] }; }
   constructor(r, calm) {
     this.r = r; this.calm = calm; this.look = { ...Stage.prototype.style(), ...this.style() }; this.loud = false; this.shake = { x: 0, z: 0, vx: 0, vz: 0 }; this.ratio = r.getPixelRatio();
     this.scene = new THREE.Scene(); this.table = new THREE.Group(); this.scene.add(this.table);
     this.camera = new THREE.PerspectiveCamera(30, 1, 40, 12000);
     this.max = r.capabilities.getMaxAnisotropy(); const { Room, Toys } = this.kit;
-    this.build(); this.balls = []; this.level = {}; this.room = new Room(this); this.effects();
+    this.wear = Real.wearTile(); this.build(); this.common(); this.balls = []; this.level = {}; this.room = new Room(this); this.effects();
     this.shots = {}; this.shot = 'room'; this.lean = { x: 0, z: 0 }; this.jolt = 0; this.bang = 0; this.follow = { s: 0, w: 1, x: 0 };
-    this.steel = new Steel(this); this.steel.hide.push(this.mirror, this.sparks, this.room.dust); this.toys = new Toys(this); this.post = new Post(r); this.post.strength = this.look.bloom;
+    this.steel = new Steel(this); this.steel.hide.push(this.mirror, this.sparks, this.room.dust); this.toys = new Toys(this); this.post = new Post(r); this.post.strength = this.look.bloom; this.post.expose = this.look.expose;
+    this.gloss = new Real.Gloss(this, this.lacquer.material); this.gloss.k = this.look.lacquer; this.gloss.hide.push(this.lacquer, this.lit, this.halo, this.mirror, this.sparks, this.room.dust); this.portrait();
   }
   tex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, this.max); return t; }
-  mat(color, o = {}) { return new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: 0, envMapIntensity: o.metalness ? .85 : .22, ...o }); }
+  // wear: how used it looks, see real.js
+  mat(color, { wear, ...o } = {}) { return Real.worn(new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: 0, envMapIntensity: o.metalness ? .85 : .22, ...o }), this.wear, { ...(o.metalness ? { grime: .3, scratch: .1 } : {}), ...wear }); }
+  // what shiny things reflect is the finished table itself, photographed once from just above it
+  portrait() {
+    const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(12, 9000, rt); cam.position.set(20, 150, 60); cam.children.forEach(c => c.layers.enable(1)); this.scene.add(cam); const off = [this.mirror, this.sparks, this.lit, this.halo], was = off.map(o => o.visible); off.forEach(o => { o.visible = false; }); this.scene.updateMatrixWorld(true); cam.update(this.r, this.scene); off.forEach((o, i) => { o.visible = was[i]; });
+    this.scene.remove(cam); const p = new THREE.PMREMGenerator(this.r), t = p.fromCubemap(rt.texture); p.dispose(); rt.dispose(); this.envTarget.dispose(); this.envTarget = t; this.scene.environment = t.texture;
+  }
+  // on every table: a safety pin at the end of each outlane, and a spring on the plunger
+  common() {
+    const steel = this.metal, red = this.mat('#b8161c', { roughness: .55 }), coil = (r, len, turns, w) => { const n = turns * 14; return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n }, (_, i) => new THREE.Vector3(Math.cos(i / 14 * 6.2832) * r, Math.sin(i / 14 * 6.2832) * r, i / (n - 1) * len))), n * 3, w, 6); };
+    this.pins = [0, 1].map(i => { const g = new THREE.Group(), top = Engine.PIN.y + Engine.R; g.position.copy(V(i ? Engine.mx(Engine.PIN.x) : Engine.PIN.x, top, 13)); this.table.add(g); this.add([new THREE.CylinderGeometry(3.4, 3.4, 128, 14).rotateX(Math.PI / 2).translate(0, 0, 68), new THREE.CylinderGeometry(8, 8, 3, 20).rotateX(Math.PI / 2).translate(0, 0, 11), coil(6.4, 74, 11, 1.05).translate(0, 0, 13)], steel, { to: g }); const tip = this.add([new THREE.CylinderGeometry(6.4, 6.4, 8, 20).rotateX(Math.PI / 2).translate(0, 0, 5.5), new THREE.SphereGeometry(6.4, 20, 10).scale(1, 1, .35).translate(0, 0, 1.8)], red, { to: g }); return { g, tip, z: top - OZ, out: 1, k: 0 }; });
+    if (!this.spring) { this.spring = this.add(coil(7, 56, 9, 1.1).rotateY(Math.PI), steel); this.spring.position.copy(V(517, 1080, 14)); }
+  }
   add(geo, mat, o = {}) {
     const m = new THREE.Mesh(Array.isArray(geo) ? merge(geo) : geo, mat); m.castShadow = o.cast !== false; m.receiveShadow = true; (o.to || this.table).add(m); return m;
   }
@@ -77,7 +90,7 @@ class Stage {
       drop(o.geometry); if (o.isLight) drop(o);
       for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v && v.isTexture) drop(v); for (const u of Object.values(m.uniforms || {})) if (u.value && u.value.isTexture) drop(u.value); drop(m); }
     });
-    Object.values(this.popTex).forEach(drop); drop(this.trailGeo); drop(this.trailMat); drop(this.envTarget); this.steel.dispose(); this.post.dispose(); this.r.renderLists.dispose();
+    Object.values(this.popTex).forEach(drop); drop(this.trailGeo); drop(this.trailMat); drop(this.envTarget); drop(this.wear); this.gloss.dispose(); this.steel.dispose(); this.post.dispose(); this.r.renderLists.dispose();
   }
 
   // what the steel reflects: a warm room, lamps overhead, the playfield below
@@ -137,7 +150,7 @@ class Stage {
     this.pops = this.pops.filter(s => { s.userData.l -= dt / 1.1; s.position.y += dt * 70; s.material.opacity = Math.min(1, s.userData.l * 2.5); if (s.userData.l > 0) return true; this.table.remove(s); s.material.dispose(); return false; });
     // a streak of light behind each ball, longer the faster it goes
     game.balls.forEach((b, i) => {
-      let t = this.trails[i]; if (!t) { t = this.trails[i] = { pts: [], m: new THREE.Mesh(this.trailGeo.clone(), this.trailMat) }; t.m.frustumCulled = false; t.m.renderOrder = 3; this.table.add(t.m); this.steel.hide.push(t.m); }
+      let t = this.trails[i]; if (!t) { t = this.trails[i] = { pts: [], m: new THREE.Mesh(this.trailGeo.clone(), this.trailMat) }; t.m.frustumCulled = false; t.m.renderOrder = 3; this.table.add(t.m); this.steel.hide.push(t.m); this.gloss.hide.push(t.m); }
       const q = t.pts; if (q.length && Math.hypot(q[0].x - b.x, q[0].y - b.y) > 260) q.length = 0; q.unshift({ x: b.x, y: b.y }); q.length = Math.min(14, q.length); t.m.visible = !b.held && !this.calm; this.trailMat.color.set(game.multiball ? this.look.trailHot : this.look.trail).multiplyScalar(game.multiball ? 3 : 1);
       const a = t.m.geometry.attributes.position, k = t.m.geometry.attributes.color;
       for (let j = 0; j < 14; j++) { const u = q[Math.min(j, q.length - 1)], v = q[Math.min(j + 1, q.length - 1)] || u, dx = u.x - v.x, dy = u.y - v.y, l = Math.hypot(dx, dy) || 1, w = 11 * (1 - j / 14), f = Math.min(.3, l / 90) * (1 - j / 13); a.setXYZ(j * 2, u.x - OX - dy / l * w, 9 + (b.h || 0), u.y - OZ + dx / l * w); a.setXYZ(j * 2 + 1, u.x - OX + dy / l * w, 9 + (b.h || 0), u.y - OZ - dx / l * w); k.setXYZW(j * 2, 1, .9, .7, f); k.setXYZW(j * 2 + 1, 1, .9, .7, f); }
@@ -162,7 +175,7 @@ class Stage {
   }
   // pad: pixels to keep clear. hud: height of the score display used when the backglass is out of sight
   resize(w, h, pad, wide) {
-    this.w = w; this.h = h; this.r.setSize(w, h, false); this.post.size(); const tall = Math.max(0, Math.min(1, (h / w - .8) / 1.1)), rad = Math.PI / 180, P = (x, y, z) => new THREE.Vector3(x, y, z);
+    this.w = w; this.h = h; this.r.setSize(w, h, false); this.post.size(); this.gloss.size(this.post.w, this.post.h); const tall = Math.max(0, Math.min(1, (h / w - .8) / 1.1)), rad = Math.PI / 180, P = (x, y, z) => new THREE.Vector3(x, y, z);
     this.back.rotation.x = -.3 - .24 * tall; this.mirrorBack.rotation.x = this.back.rotation.x; this.table.position.set(0, 0, 0); this.table.updateMatrixWorld(true);
     const both = f => [f(-1), f(1)], onBack = (y, z = 6) => both(s => P(s * 316, y, z).applyMatrix4(this.back.matrixWorld));
     const front = [...both(s => P(s * 312, 48, OZ + 60))], field = [...front, ...both(s => P(s * 290, 34, -OZ - 6))], el = (52 + 9 * tall) * rad, fov = 40 - 8 * tall;
@@ -171,6 +184,8 @@ class Stage {
     // the close-up: a window on the lower and one on the upper part of the table, and the camera slides between them
     const cw = 268 - 84 * tall, box = (y0, y1, wn, wf) => [...both(s => P(s * wn, 6, y1 - OZ)), ...both(s => P(s * wf, 6, y0 - OZ))], ptop = wide ? 6 : pad.hud, f2 = 44 - 6 * tall;
     this.low = this.frame(box(345 - 50 * tall, 1078, cw, cw), (45 + 11 * tall) * rad, 0, f2, ptop, Math.max(4, pad.bottom - 6), 'b'); this.high = this.frame(box(-4, 735 + 60 * tall, cw, cw), (51 + 9 * tall) * rad, 0, f2, ptop, pad.bottom, 't'); this.full = near; this.close = .16 + .32 * tall;
+    // at the plunger: close by, over your right hand
+    this.hand = this.frame([[372 - 40 * tall, 690], [552, 690], [372 - 40 * tall, 1192], [552, 1192]].map(([x, y]) => V(x, y, y > 1100 ? 14 : 6)), (40 + 10 * tall) * rad, -.16, 38, wide ? 14 : pad.hud, 10);
     this.shots = { whole: all, play: withBack.find((s, i) => s.d <= near.d * (i ? 1.22 : 1.1)) || near,
       room: this.frame([...both(s => P(s * 330, -940, 580)), ...onBack(480)], 25 * rad, -.34, 40, pad.top + h * .12, Math.min(h * .4, pad.sheet)),
       glass: this.frame([...onBack(490), ...onBack(-40), ...both(s => P(s * 330, 30, -330))], 24 * rad, 0, 36, pad.top, pad.bottom + h * .06),
@@ -187,9 +202,12 @@ class Stage {
     }
     if (mode === 1 || this.calm) w = 1;
     f.s += (s - f.s) * ease(4.6); f.w += (w - f.w) * ease(2.6); f.x += (x - f.x) * ease(3.4);
+    const lane = game.state === 'play' && game.laneBall(), at = lane && !lane.auto && B.length === 1 ? 1 : 0; f.hand = (f.hand || 0) + (at - (f.hand || 0)) * ease(at ? 3 : 6.5);
     const mix = (a, b, k) => ({ pos: a.pos.clone().lerp(b.pos, k), mid: a.mid.clone().lerp(b.mid, k), fov: a.fov + (b.fov - a.fov) * k }), q = mix(mix(this.low, this.high, f.s), mode === 1 ? this.shots.play : this.full, f.w), k = f.x * this.close * (1 - f.w);
-    q.pos.x += k * 1.25; q.mid.x += k; return q;
+    q.pos.x += k * 1.25; q.mid.x += k; const e = f.hand; return e > .002 ? mix(q, this.hand, e * e * (3 - 2 * e)) : q;
   }
+  // where the plunger's knob is on the screen, in pixels
+  knobAt() { const p = this.knob.getWorldPosition(new THREE.Vector3()).project(this.camera); return { x: (p.x + 1) / 2 * this.w, y: (1 - p.y) / 2 * this.h, r: 26 * this.camera.projectionMatrix.elements[5] * this.h / 2 / Math.max(1, this.camera.position.distanceTo(this.knob.getWorldPosition(new THREE.Vector3()))) }; }
   // which view, given what is going on
   choose(game, mode, dt) {
     this.glance = Math.max(0, (this.glance || 0) - dt);
@@ -219,6 +237,8 @@ class Stage {
   popText(g, s, big) { const { C } = this.kit.Art; Paint.text(g, s, 192, 68, s.length > 6 ? 72 : 80, big ? C.yellow : C.cream, { line: C.plum, lw: 18 }); }
   on(e) {
     if (e.type === 'score') this.pop(e.n, e.x, e.y);
+    if (e.type === 'pin') { const p = this.pins[e.i]; p.k = 1; this.jolt += 3; this.burst(e.x, Engine.PIN.y + 6, 14, 14, ['#fff2d0', '#ffb040', '#ff5a2a'], 260); }
+    if (e.type === 'plunge') this.snap = { a: -.22 * e.c, v: 0 };
     if (e.type === 'nudge') { this.shake.vx += e.dx * 260; this.shake.vz += e.dy * 260; }
   }
   heat() { return 0; }
@@ -229,7 +249,10 @@ class Stage {
     this.steel.update(game.balls, dt, this.heat(game));
     if (game.multiball && !this.calm) for (const b of game.balls) if (!b.held && Math.random() < dt * 34) this.burst(b.x, b.y, 14 + (b.h || 0), 1, this.kit.Art.embers, 60);
     game.flippers.forEach((f, i) => { this.flippers[i].rotation.y = f.sign < 0 ? Math.PI + f.th : -f.th; });
-    const pull = game.pull * 46; this.plunger.position.z = 1014 - OZ + pull; this.knob.position.z = 1150 - OZ + pull; if (this.spring) this.spring.scale.z = 1 - game.pull * .42;
+    // the plunger follows your hand, and shivers on its spring when you let go
+    const sn = this.snap; if (sn) { sn.v += (-sn.a * 2600 - sn.v * 16) * dt; sn.a += sn.v * dt; if (Math.abs(sn.a) + Math.abs(sn.v) < .004) this.snap = null; }
+    const pull = (game.pull + (sn && !game.pulling ? sn.a : 0)) * 46; this.plunger.position.z = 1014 - OZ + pull; this.knob.position.z = 1150 - OZ + pull; this.spring.scale.z = Math.min(1.1, 1 - pull / 58);
+    this.pins.forEach((p, i) => { p.k *= Math.exp(-dt * 12); p.out += ((game.pins[i] ? 1 : 0) - p.out) * Math.min(1, dt * (game.pins[i] ? 5 : p.k > .3 ? 0 : 7)); p.g.position.z = p.z + (1 - p.out) * 98 - p.k * 16; });
 
     // lamps
     const state = game.lamps(); this.party = Math.max(0, (this.party || 0) - dt);
@@ -246,7 +269,7 @@ class Stage {
     if (this.panel.update(dt, game.score, message, game.ball && game.state !== 'over' ? game.ball : 0, best, game, t)) this.panelTex.needsUpdate = true;
 
     this.animate(game, dt, t); this.room.update(t, dt, this.party > 0 || game.multiball, this.calm, this.shot === 'room' ? 1 : .6, game);
-    this.shine += ((this.shot === 'room' || this.shot === 'focus' ? 0 : .085) - this.shine) * Math.min(1, dt * 2.5); this.mirrorBack.children.forEach(m => { m.material.opacity = this.shine; }); this.moveEffects(game, dt);
+    this.shine += ((this.shot === 'room' || this.shot === 'focus' ? 0 : this.look.glass) - this.shine) * Math.min(1, dt * 2.5); this.mirrorBack.children.forEach(m => { m.material.opacity = this.shine; }); this.moveEffects(game, dt);
 
     // the cabinet rocks when nudged
     const s = this.shake; if (this.calm) s.vx = s.vz = 0;
@@ -258,11 +281,12 @@ class Stage {
     this.slow = (this.slow || 0) * .98 + (dt > .024 ? .02 : 0);
     if (this.slow > .6 && !this.fixed) {
       this.slow = 0;
-      if (this.ratio > 1) { this.ratio = Math.max(1, this.ratio - .5); this.r.setPixelRatio(this.ratio); this.r.setSize(this.w, this.h, false); this.post.size(); }
-      else if (this.steel.live) this.steel.live = false; else if (this.sun.castShadow) this.sun.castShadow = false; else this.post.on = false;
+      if (this.ratio > 1) { this.ratio = Math.max(1, this.ratio - .5); this.r.setPixelRatio(this.ratio); this.r.setSize(this.w, this.h, false); this.post.size(); this.gloss.size(this.post.w, this.post.h); }
+      else if (this.gloss.on) this.gloss.on = false; else if (this.post.fine) this.post.fine = false; else if (this.steel.live) this.steel.live = false; else if (this.sun.castShadow) this.sun.castShadow = false; else this.post.on = false;
     }
     this.moveCamera(game, mode, dt, t);
-    this.steel.look(); this.post.render(this.scene, this.camera);
+    this.post.lens += ((this.shot === 'room' ? 5200 : 30) - this.post.lens) * Math.min(1, dt * (this.shot === 'room' ? 9 : 2.4)); this.scene.updateMatrixWorld();
+    this.steel.look(); this.gloss.render(this.scene, this.camera); this.post.render(this.scene, this.camera);
   }
 }
 

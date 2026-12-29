@@ -8,6 +8,7 @@ const LOW = 523.25, MID = 659.25, HIGH = 783.99, TOP = 1046.5;
 const run = (notes, gap, vol) => notes.forEach((n, i) => chime(n, vol, i * gap));
 const knock = at => { thump(190, .09, .9, at); click(1500, .05, .8, at); };
 const S = {
+  pin: () => { thump(120, .14, 1.2); click(900, .08, .9); click(2600, .06, .5, .02); run([LOW, HIGH, TOP], .07, .2); }, pinsSet: () => { click(1200, .06, .6); click(1500, .06, .5, .09); run([MID, HIGH], .1, .18); }, draw: e => click(700 + 900 * e.c, .03, .16),
   start: () => run([LOW, MID, HIGH, TOP, HIGH, TOP], .13, .22),
   feed: () => { thump(120, .08, .4); click(900, .05, .25); },
   plunge: e => { thump(90, .12, .5 + .3 * e.c); click(500, .1, .35); },

@@ -15,7 +15,8 @@ root.Comet.machine = {
     ['C-O-M-E-T lanes', 'Raise the bonus and bring a meteor shower, as do 25 spins of the spinner. Roll over the stones to grab them.'],
     ['High noon', 'Finish Stampede, the bull and the meteors, then shoot the lasso. Everything triples.'],
     ['Combos', 'Chain the ramps, the orbit and the lasso within six seconds.'],
-    ['Bullseyes', 'Each lights a bumper. All three light the outlane rescue.'],
+    ['Bullseyes', 'Each lights a bumper. All three set the safety pins again.'],
+    ['Safety pins', 'One in each outer lane. It shoots a lost ball back into play, once.'],
     ['Plunger', 'Land in the blinking lane for 10,000.'],
   ],
 };

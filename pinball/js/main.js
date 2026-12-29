@@ -40,7 +40,7 @@ function setView(m) { mode = [0, 1, 2].includes(m) ? m : 0; store.set('view', mo
 const full = document.documentElement.requestFullscreen && document.fullscreenEnabled;
 function fullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => { $('full').hidden = true; }); }
 // a short buzz in the hand, on phones that have one
-const BUZZ = { bumper: 14, sling: 12, drop: 10, stand: 8, knock: 45, ramp: 16, tilt: 200, nudge: 18, plunge: 15 };
+const BUZZ = { bumper: 14, sling: 12, drop: 10, stand: 8, knock: 45, ramp: 16, tilt: 200, nudge: 18, plunge: 15, pin: 50, draw: 4 };
 const buzz = e => { const b = machine.buzz[e.type] || BUZZ[e.type]; if (b && !calm && !muted && navigator.vibrate) try { navigator.vibrate(b); } catch { /* not allowed here */ } };
 
 /* ----- the row of machines: walk to another one ----- */
@@ -68,7 +68,7 @@ function hold(k, id, on) {
   const s = held[k], was = s.size > 0; on ? s.add(id) : s.delete(id); const is = s.size > 0; if (was === is) return;
   if (k === 'p') game.setPull(is); else game.flip(k === 'l' ? 0 : 1, is);
 }
-function release() { for (const k in held) { if (k === 'p' && held.p.size) game.pull = 0; for (const id of [...held[k]]) hold(k, id, false); } }
+function release() { letGo(false); for (const k in held) { if (k === 'p' && held.p.size) game.pull = 0; for (const id of [...held[k]]) hold(k, id, false); } }
 const KEYS = { ArrowLeft: 'l', KeyZ: 'l', ShiftLeft: 'l', ArrowRight: 'r', Slash: 'r', KeyM: 'r', ShiftRight: 'r', Space: 'p', ArrowDown: 'p', Enter: 'p' };
 const NUDGE = { KeyA: [1, -.35], KeyD: [-1, -.35], ArrowUp: [0, -1], KeyW: [0, -1] };
 addEventListener('keydown', e => {
@@ -87,14 +87,23 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) hold(k, e.code, false); });
 const table = $('table');
+// the plunger: take hold of it, or of the table near it, and pull towards you. The further you pull, the harder it hits
+let drag = null, launches = store.get('launches', 0);
+const waiting = () => game.state === 'play' && !paused && game.laneBall() && !game.laneBall().auto && !game.tilted, reach = () => Math.max(90, Math.min(190, innerHeight * .2));
+function near(e) { if (!view || !waiting()) return false; const k = view.knobAt(); return e.clientX > Math.min(k.x - 130, innerWidth * .6) && e.clientY > k.y - innerHeight * .55; }
+function letGo(fire) { if (!drag) return; drag = null; table.style.cursor = ''; if (!fire) game.drawPull(0); else if (game.pull > .03) { launches++; store.set('launches', launches); } game.setPull(false); }
+table.addEventListener('pointermove', e => {
+  if (drag && drag.id === e.pointerId) { if (!waiting()) return letGo(false); game.drawPull((e.clientY - drag.y) / drag.len); }
+  else if (e.pointerType === 'mouse' && !drag) table.style.cursor = document.body.classList.contains('playing') && near(e) ? 'grab' : '';
+});
 table.addEventListener('pointerdown', e => {
   if (!document.body.classList.contains('playing')) return; e.preventDefault(); Sound.start();
+  if (!drag && !game.pulling && near(e)) { drag = { id: e.pointerId, y: e.clientY, len: Math.min(reach(), Math.max(60, innerHeight - e.clientY - 6)) }; table.style.cursor = 'grabbing'; try { table.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } game.drawPull(0); return; }
   hold(e.clientX < innerWidth / 2 ? 'l' : 'r', e.pointerId, true);
 });
-$('launch').addEventListener('pointerdown', e => { e.preventDefault(); Sound.start(); hold('p', e.pointerId, true); });
-for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { for (const k in held) hold(k, e.pointerId, false); });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (drag && drag.id === e.pointerId) letGo(t === 'pointerup'); for (const k in held) hold(k, e.pointerId, false); });
 $('nudge').addEventListener('pointerdown', e => { e.preventDefault(); game.nudge(Math.random() < .5 ? .5 : -.5, -1); });
-for (const id of ['table', 'launch', 'nudge']) for (const t of ['contextmenu', 'touchstart']) $(id).addEventListener(t, e => e.preventDefault(), { passive: false });
+for (const id of ['table', 'nudge']) for (const t of ['contextmenu', 'touchstart']) $(id).addEventListener(t, e => e.preventDefault(), { passive: false });
 $('go').onclick = begin; $('again').onclick = begin; $('resume').onclick = () => pause(false); $('restart').onclick = () => { Sound.hush(false); begin(); }; $('music').onclick = () => setTune(!tune); $('view').onclick = () => setView((mode + 1) % 3); for (const b of document.querySelectorAll('.pick button')) b.onclick = () => walk(b.dataset.id); $('full').onclick = fullscreen; $('full').hidden = !full; $('halt').onclick = () => pause(!paused); $('sound').onclick = () => setMute(!muted);
 addEventListener('pagehide', saveScore);
 addEventListener('blur', () => { release(); pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); Sound.hush(true); } else if (!paused) Sound.hush(false); });
@@ -112,10 +121,12 @@ function frame(now) {
     if (e.type === 'over') { if (e.score > best()) view.celebrate(); gameOver(e.score); }
   }
   const lane = game.state === 'play' && game.laneBall() && !game.laneBall().auto;
-  $('launch').hidden = !lane; $('nudge').hidden = lane;
+  $('nudge').hidden = !!lane;
   view.loud = now <= until; if (!view.loud) message = game.state === 'attract' ? 'Press start' : game.state === 'over' ? 'Game over' : lane ? 'Pull the plunger' : machine.status(game);
   let v = 0, x = 270, wire = false; if (!paused) for (const b of game.balls) { const s = Math.hypot(b.vx, b.vy); if (!b.held && s > v) { v = s; x = b.x; wire = !!b.rail; } } Sound.rolling(v, x, wire); Sound.gallop(game.multiball);
   view.render(game, paused ? 0 : dt * pace, message, best(), mode);
+  // show how, until you have done it a few times
+  const hint = lane && !drag && !paused && !game.pulling && launches < 3 && view.follow.hand > .97; $('pull').hidden = !hint; if (hint) { const k = view.knobAt(); $('pull').style.left = Math.max(8, k.x - k.r - 22 - $('pull').offsetWidth) + 'px'; $('pull').style.top = Math.min(innerHeight - 90, k.y - 50) + 'px'; }
   $('hud').hidden = game.state === 'attract' || view.scoreInView || view.shot === 'glass' || view.shot === 'over';
 }
 function fit() { if (!view) return; const w = innerWidth, h = innerHeight, touch = matchMedia('(pointer: coarse)').matches; const safe = parseFloat(getComputedStyle($('live')).paddingBottom) || 0;

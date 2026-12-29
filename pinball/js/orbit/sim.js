@@ -63,13 +63,13 @@ class Game extends E.Game {
   constructor(rand = Math.random) {
     const g = buildSolids(); super(T, g.solids, rand);
     this.dropSolids = g.drops; this.replayAt = 1000000;
-    this.words = { ...this.words, warn: 'Hull warning', save: 'Ball saved', rescue: 'Rescue beam', replay: 'Extra ball at 1,000,000' };
+    this.words = { ...this.words, warn: 'Hull warning', save: 'Ball saved', replay: 'Extra ball at 1,000,000' };
     this.resetPlayer();
   }
   resetPlayer() {
     super.resetPlayer();
     this.locked = 0; this.lockLit = true; this.launches = 0; this.done = [false, false, false]; this.dockLit = true; this.liftoffLit = false;
-    this.warps = 0; this.pops = 0; this.lit = { rescue: false }; this.extraLit = false; this.extraGiven = false;
+    this.warps = 0; this.pops = 0; this.extraLit = false; this.extraGiven = false;
     this.resetBall();
   }
   resetBall() {
@@ -113,7 +113,7 @@ class Game extends E.Game {
   hit(s, b, speed) {
     if (s.on === 'bumper') {
       this.played(); this.add(this.multiball ? 500 : 250); this.emit('bumper', { i: s.i, lit: !!(this.mission && this.mission.id === 'storm') }); this.progress('storm');
-      if (++this.pops % 25 === 0) { this.lit.rescue = true; this.say('Outlane rescue is lit', 2.5); this.emit('award'); }
+      if (++this.pops % 25 === 0) { this.setPins(); this.emit('award'); }
     } else if (s.on === 'sling') { this.add(10); this.emit('sling', { i: s.i }); }
     else if (s.on === 'drop') {
       if (speed < 45) return;
@@ -185,7 +185,7 @@ class Game extends E.Game {
     this.warps++;
     // where does a black hole lead? somewhere different each time
     if (this.extraLit) { this.extraLit = false; this.extraBalls++; this.say('Extra ball', 3); this.emit('knock'); return; }
-    const gifts = [() => { this.add(30000); return 'Time warp 30,000'; }, () => { this.addBonus(8); return 'Bonus plus 8,000'; }, () => { this.spinLit = 30; return 'Pulsar spinner lit'; }, () => { this.lit.rescue = true; return 'Outlane rescue lit'; }, () => { this.lockLit = true; this.add(10000); return 'Ball lock lit'; }, () => { this.add(50000); return 'Big bang 50,000'; }];
+    const gifts = [() => { this.add(30000); return 'Time warp 30,000'; }, () => { this.addBonus(8); return 'Bonus plus 8,000'; }, () => { this.spinLit = 30; return 'Pulsar spinner lit'; }, () => { this.setPins(); return 'Safety pins set'; }, () => { this.lockLit = true; this.add(10000); return 'Ball lock lit'; }, () => { this.add(50000); return 'Big bang 50,000'; }];
     this.say(gifts[Math.floor(this.rand() * gifts.length)](), 3); this.emit('award');
     if (this.warps === 3 && !this.extraGiven) { this.extraGiven = this.extraLit = true; this.after(3, () => this.say('Black hole lit for extra ball', 3)); }
   }
@@ -207,9 +207,8 @@ class Game extends E.Game {
   }
 
   spun() { this.add(this.spinLit > 0 ? 1000 : 100); this.emit('spin', { lit: this.spinLit > 0 }); }
-  rolled(kind, i, b) {
+  rolled(kind, i) {
     this.add(kind === 'out' ? 3000 : 500); this.emit('roll', { kind, i });
-    if (kind === 'out' && this.lit.rescue && this.saveT <= 0) { this.lit.rescue = false; b.rescued = true; }
   }
   multiballOver() {
     const was = this.breaker; this.multiball = this.breaker = this.superLit = false; this.open = 0; this.say(was ? 'Back in orbit' : 'Multiball over', 2); this.emit('calm'); this.dockLit = this.done.some(d => !d);
@@ -228,7 +227,7 @@ class Game extends E.Game {
     const go = m && m.id === 'assist' ? blink(4) : 0, combo = this.comboT > 0 ? blink(5) : 0;
     L.lockArrow = this.lockLit && !this.multiball ? blink(2) : combo; L.orbit = go || combo || on(this.mult < 3) * .5 * blink(1); L.assist = this.multiball ? blink(6) : go || combo || blink(1.2) * .7; L.dock = this.liftoffLit ? blink(6) : this.dockLit && !m && !this.multiball ? blink(2.5) : combo;
     L.pops = m && m.id === 'storm' ? blink(5) : 0; L.warp = this.open ? blink(3) : 0; L.super = this.superLit ? blink(6) : 0;
-    L.spinner = this.spinLit > 0 ? blink(5) : 0; L.rescue0 = L.rescue1 = on(this.lit.rescue);
+    L.spinner = this.spinLit > 0 ? blink(5) : 0; L.pin0 = on(this.pins[0]); L.pin1 = on(this.pins[1]);
     L.again = this.saveT > 0 ? (this.saveT < 3 ? blink(6) : blink(2)) : on(this.extraBalls);
     for (let i = 0; i < 6; i++) L['flow' + i] = (this.t * (this.multiball ? 9 : 4) + i) % 6 < 1.2 ? 1 : 0;
     return L;

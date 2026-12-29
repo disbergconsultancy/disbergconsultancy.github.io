@@ -39,7 +39,7 @@ class Toys {
 
     // small bulbs along the rubbers and rails
     const at = [...T.slingL, ...T.slingR].map(p => [p[0], p[1], 40]).concat([[58, 772, 30], [448, 772, 30], [92, 446, 34], [68, 334, 34], [286, 414, 34], [438, 337, 32], [492, 404, 32], [464, 446, 32], [150, 104, 28], [370, 104, 28], [20, 700, 30], [20, 480, 30], [486, 690, 30]]);
-    this.bulbs = [0, 1].map(k => { const m = this.hdr('#ffd08a', 2), list = at.filter((_, i) => i % 2 === k).map(([x, y, z]) => new THREE.SphereGeometry(3.1, 12, 8).translate(x - OX, z, y - OZ)); const q = v.add(list, m, { cast: false }); return q; });
+    this.bulbs = [0, 1].map(k => { const m = Real.hot('#ffd08a', 2, .2, 1.8), list = at.filter((_, i) => i % 2 === k).map(([x, y, z]) => new THREE.SphereGeometry(3.3, 16, 12).translate(x - OX, z, y - OZ)); const q = v.add(list, m, { cast: false }); return q; });
 
     // things that stand on the shelf outside the arch
     const cactus = v.mat('#2f9d74', { roughness: .55 }), cap = (r, l, x, y, z, m) => { const q = v.add(new THREE.CapsuleGeometry(r, l, 6, 14), m); q.position.set(x - OX, y, z - OZ); return q; };
@@ -73,7 +73,7 @@ class Toys {
     const lit = game.lamps(); for (const k in this.troughs) { const q = this.troughs[k]; q.glow *= Math.exp(-dt * 2.4); q.m.emissiveIntensity = .16 + (lit ? (lit.ramp || 0) * .16 : 0) + q.glow * 1.5 + (party ? .3 : 0); } this.shudder = (this.shudder || 0) * Math.exp(-dt * 6);
     const b = game.bull, h = b.h, k = calm ? 0 : this.shudder; this.bull.visible = h > .02; this.bull.position.y = -92 + 94 * h; this.bull.rotation.set(-.25 - k * .5, Math.sin(t * 2.3) * .28 + Math.sin(t * 48) * k * .3, Math.sin(t * 3.1) * .1); this.hole.material.opacity = Math.min(.92, h * 4); this.hide.emissiveIntensity = .12 + this.shudder * 1.4;
     const L = lit, lasso = L && Math.max(L.stampede || 0, L.jackpot || 0, L.extra || 0), held = game.balls.some(o => o.held); this.rope.visible = !!(lasso || held); const w = held ? 9 : 4; this.rope.rotation.set(Math.sin(t * w) * .32, 0, Math.cos(t * w) * .32); this.rope.scale.setScalar(1 + .1 * Math.sin(t * w * .7)); this.rope.position.y = held ? 26 : 38;
-    const dead = game.tilted ? .05 : 1; this.bulbs.forEach((m, i) => m.material.color.set('#ffc070').multiplyScalar(dead * (party && !calm ? (Math.sin(t * 18 + i * Math.PI) > 0 ? 3.4 : .3) : 1.7)));
+    const dead = game.tilted ? .05 : 1; this.bulbs.forEach((m, i) => m.material.color.set('#ffc070').multiplyScalar(dead * (party && !calm ? (Math.sin(t * 18 + i * Math.PI) > 0 ? 4.4 : .4) : 2.4)));
     for (const r of this.rings) { if (r.l <= 0) continue; r.l -= dt * r.k; const u = 1 - Math.max(0, r.l), s = r.size * (1 - Math.pow(1 - u, 2.4)); r.m.scale.set(Math.max(.1, s), 1, Math.max(.1, s)); r.m.material.color.copy(r.c).multiplyScalar(2.1 * Math.max(0, r.l) ** 1.3); r.m.visible = r.l > 0; }
     this.stones.forEach((s, i) => { const m = game.meteors[i], landed = m && m.t > .8; s.m.visible = s.halo.visible = !!m; s.tail.visible = !!m && !landed; if (!m) return;
       const d = landed ? 0 : (1 - m.t / .8) * 1500; s.m.position.copy(V(m.x, m.y, landed ? 15 + (calm ? 0 : Math.sin(t * 3 + i) * 3) : 12)).addScaledVector(this.fall, d); s.tail.position.copy(s.m.position); s.m.rotation.set(t * 1.3 + i, t * 1.7, 0); s.halo.position.copy(V(m.x, m.y, 1.6)); const blink = m.t > 11 ? (Math.sin(t * 16) > 0 ? 1 : .2) : 1; s.halo.material.color.setRGB(3, 1, .22).multiplyScalar(landed ? (.8 + .25 * Math.sin(t * 5 + i)) * blink : m.t * .5); s.m.material.emissiveIntensity = (.9 + .4 * Math.sin(t * 5 + i)) * blink; });

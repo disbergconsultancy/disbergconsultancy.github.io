@@ -42,7 +42,7 @@ lamp('lockArrow', 93, 496, 15, C.amber, '', { tri: 0 }); lamp('orbit', 39, 478, 
 [[338, 612, .55], [372, 648, .65]].forEach(([x, y, a], i) => lamp('flow' + (i * 3 + 1), x, y, 12, C.amber, '', { tri: a }));
 lamp('warp', 346, 545, 33, C.orange, 'Black hole', { pill: 9.5 }); lamp('super', 346, 570, 33, C.red, 'Super', { pill: 9.5 });
 [['mult1', '2x', 197, 770], ['mult2', '3x', 253, 782], ['mult3', '5x', 309, 770]].forEach(([n, t, x, y]) => lamp(n, x, y, 15, C.amber, t));
-lamp('rescue0', 36, 768, 10, C.teal, '', { diamond: true }); lamp('rescue1', 470, 768, 10, C.teal, '', { diamond: true });
+lamp('pin0', 36, 768, 10, C.teal, '', { diamond: true }); lamp('pin1', 470, 768, 10, C.teal, '', { diamond: true });
 lamp('again', 253, 862, 22, C.orange, '', { again: true });
 
 function drawLamp(g, l, on) {
@@ -73,11 +73,11 @@ function playfield() {
   for (const b of T.bumpers) { const f = g.createRadialGradient(b.x, b.y, 26, b.x, b.y, 58); f.addColorStop(0, 'rgba(255,140,40,.55)'); f.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = f; g.fillRect(b.x - 60, b.y - 60, 120, 120); g.strokeStyle = '#ffb45a'; g.lineWidth = 1.6; disc(g, b.x, b.y, 38); g.stroke(); g.globalAlpha = .5; disc(g, b.x, b.y, 44); g.stroke(); g.globalAlpha = 1; }
   lamps.filter(l => l.flare).forEach(l => { text(g, l.tag, l.x, l.y + 34, 11, C.gold, { line: C.ink, lw: 3 }); });
   const tag = (t, x, y, s = 11, col = C.gold) => text(g, t, x, y, s, col, { line: 'rgba(5,8,23,.85)', lw: 3.4 }); tag('Ball lock', 93, 520, 11); tag('Orbit', 39, 500, 11); tag('Gravity assist', 372, 515, 11); tag('Dock', 431, 487, 11); tag('Bonus', 253, 806, 11);
-  for (const x of [36, 470]) tag('Rescue', x, 794, 10); for (const x of [36, 82, 424, 470]) { star(g, x, 816, 7, 4, .22); g.fillStyle = C.gold; g.fill(); }
+  for (const x of [36, 470]) tag('Pin', x, 794, 10); for (const x of [36, 82, 424, 470]) { star(g, x, 816, 7, 4, .22); g.fillStyle = C.gold; g.fill(); }
   // gold line round the drain, shooter lane of brushed steel
   g.strokeStyle = '#a9742a'; g.lineWidth = 2; path(g, [[66, 884], [150, 928], [222, 1000]], false); g.stroke(); path(g, [[440, 884], [356, 928], [284, 1000]], false); g.stroke();
   g.fillStyle = '#14161c'; g.fillRect(495, 303, 45, 777); g.fillStyle = '#23262e'; for (let y = 306; y < 1080; y += 3) g.fillRect(498, y, 38, .7); g.fillStyle = C.amber; for (let y = 430; y < 960; y += 62) { path(g, [[517, y], [525, y + 15], [517, y + 10], [509, y + 15]]); g.fill(); }
-  lamps.forEach(l => drawLamp(g, l, false)); const [d, h] = canvas(T.W * k, T.H * k); h.scale(k, k); lamps.forEach(l => drawLamp(h, l, true)); return { off: c, on: d };
+  lamps.forEach(l => drawLamp(g, l, false)); const [d, h] = canvas(T.W * k, T.H * k); h.scale(k, k); lamps.forEach(l => drawLamp(h, l, true)); Real.age(g, T.W, T.H, .8); return { off: c, on: d };
 }
 
 /* ---------- the backglass ---------- */

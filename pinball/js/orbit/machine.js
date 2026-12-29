@@ -14,6 +14,7 @@ root.Orbit.machine = {
     ['Gravity assist ramp', 'Two runs open the black hole. The next run drops the ball in.'],
     ['Black hole', 'Each trip through gives something different. In multiball it pays the super jackpot.'],
     ['Orbit', 'Raises the bonus and feeds the third flipper, high on the right.'],
+    ['Safety pins', 'One in each outer lane. It shoots a lost ball back into play, once. 25 bumper hits set them again.'],
     ['Combos', 'Chain any of the big shots within six seconds.'],
     ['Plunger', 'A half pull drops the ball straight into the black hole for 25,000.'],
   ],

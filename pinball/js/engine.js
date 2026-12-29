@@ -9,6 +9,7 @@ const GRAVITY = 960, DT = 1 / 1000, MAX_SPEED = 3000;
 const CX = 253;                       // centre line between the flippers
 const mx = x => 2 * CX - x;           // mirror across it
 const HOME = { x: 517, y: 1000 };     // ball resting on the plunger
+const PIN = { x: 36, y: 858, v: [1500, 1500] };  // where a safety pin meets the ball, and how hard the left and the right one hit
 const BALLS = 3, MULTS = [1, 2, 3, 5];
 
 /* ---------- geometry ---------- */
@@ -106,7 +107,7 @@ class Game {
     this.balls = []; this.events = []; this.jobs = [];
     this.t = 0; this.state = 'attract'; this.score = 0; this.ball = 0;
     this.pulling = false; this.pull = 0; this.spin = { a: 0, w: 0, acc: 0 };
-    this.words = { warn: 'Careful', save: 'Ball saved', rescue: 'Rescued', replay: 'Extra ball' }; this.replayAt = Infinity;
+    this.words = { warn: 'Careful', save: 'Ball saved', pin: 'Safety pin', pins: 'Safety pins set', replay: 'Extra ball' }; this.replayAt = Infinity;
   }
 
   // x, y: where the ball was when it happened, for stereo sound and sparks
@@ -123,7 +124,7 @@ class Game {
   rampMade() {} railTick() { return false; } gatePassed() {} rolled() {} spun() {} capture() {} played() {} flipped() {} multiballOver() {}
   factor() { return 1; }
 
-  resetPlayer() { this.score = 0; this.replayed = false; this.extraBalls = 0; }
+  resetPlayer() { this.pins = [true, true]; this.score = 0; this.replayed = false; this.extraBalls = 0; }
   resetBall() {
     this.bonus = 1; this.mult = 0; this.multiball = false; this.saveT = 0; this.queue = 0;
     this.tilted = false; this.tiltMeter = 0; this.warnings = 0; this.launched = false;
@@ -144,6 +145,16 @@ class Game {
     this.emit('feed');
   }
 
+  /* ----- the safety pins: one at the end of each outlane. It shoots the ball back up, once, until the table sets it again ----- */
+  pinned(b) {
+    const i = b.x < CX ? 0 : 1; if (this.tilted || !this.pins[i] || b.vy < 0) return;
+    if (this.saveT <= 0) this.pins[i] = false;             // while the ball is safe anyway it costs nothing
+    b.x = i ? mx(PIN.x) : PIN.x; b.y = PIN.y; b.vx = (i ? -1 : 1) * this.rand() * 14; b.vy = -((this.T.pins || PIN.v)[i] + this.rand() * 180); b.slings = 0;
+    this.emit('pin', { i, left: this.pins[i] }); this.say(this.words.pin, 1.8); this.pinUsed(i);
+  }
+  pinUsed() {}
+  setPins() { const all = this.pins.every(Boolean); this.pins = [true, true]; this.emit('pinsSet'); if (all) this.add(10000); this.say(all ? 'Pins 10,000' : this.words.pins, 2.5); }
+
   /* ----- player input ----- */
   flip(side, on) {
     const own = this.flippers.filter(f => f.side === side);
@@ -153,8 +164,13 @@ class Game {
     this.emit(on ? 'flip' : 'unflip', { i: side, x: own[0].x, y: own[0].y });
     if (on) this.flipped(side);
   }
+  // a hand on the knob: c is how far it is pulled out, 0 to 1
+  drawPull(c) {
+    if (this.state !== 'play') return; this.pulling = this.byHand = true; c = Math.max(0, Math.min(1, c));
+    if (Math.floor(c * 9) !== Math.floor(this.pull * 9)) this.emit('draw', { c, x: HOME.x, y: 1080 }); this.pull = c;
+  }
   setPull(on) {
-    if (on) { this.pulling = this.state === 'play'; return; }
+    if (on) { this.pulling = this.state === 'play'; this.byHand = false; return; }
     if (!this.pulling) return;
     this.pulling = false;
     const b = this.laneBall(), c = this.pull;
@@ -196,9 +212,9 @@ class Game {
     this.balls.splice(this.balls.indexOf(b), 1);
     this.emit('drain');
     if (this.state !== 'play') return;
-    if (!this.tilted && (this.saveT > 0 || b.rescued)) {
+    if (!this.tilted && this.saveT > 0) {
       this.queue++;
-      this.say(b.rescued ? this.words.rescue : this.words.save, 2); this.emit('saved');
+      this.say(this.words.save, 2); this.emit('saved');
       return;
     }
     if (this.multiball && this.live() + this.queue <= 1) this.multiballOver();
@@ -233,7 +249,7 @@ class Game {
       if (due.length) { this.jobs = this.jobs.filter(j => j.t > this.t); due.forEach(j => j.fn()); }
     }
     this.moveFlippers(); this.tick();
-    if (this.pulling) this.pull = Math.min(1, this.pull + DT / 1.1);
+    if (this.pulling && !this.byHand) this.pull = Math.min(1, this.pull + DT / 1.1);
     this.tiltMeter = Math.max(0, this.tiltMeter - DT * .7);
     if (this.saveT > 0 && this.launched) this.saveT = Math.max(0, this.saveT - DT);
     if (this.queue > 0 && this.state === 'play' && !this.balls.some(b => b.x > 498 && b.y > 200)) { this.queue--; this.addBall(true); }
@@ -395,6 +411,7 @@ class Game {
     if (b.x < S.x1 && (oy - S.y) * (b.y - S.y) < 0) {
       this.spin.w = Math.sign(b.vy) * Math.min(60, Math.max(8, Math.abs(b.vy) * .042)); this.played();
     }
+    if (oy < PIN.y && b.y >= PIN.y && (b.x < 58 || (b.x > mx(58) && b.x < 495))) this.pinned(b);
     if (b.y > 780 && b.y < 900) {
       const row = Math.abs(b.y - 815) < 9;
       T.rolls.forEach(([x, kind, i]) => { if (this.enter(b, kind + i, row && Math.abs(b.x - x) < 20) && !this.tilted) this.rolled(kind, i, b); });
@@ -416,6 +433,6 @@ class Game {
   }
 }
 
-const api = { W, H, R, CX, DT, HOME, BALLS, MULTS, LOWER, Game, Solids, arc, mx, mirror, split, layRails, onRail, near };
+const api = { W, H, R, CX, DT, HOME, PIN, BALLS, MULTS, LOWER, Game, Solids, arc, mx, mirror, split, layRails, onRail, near };
 if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);

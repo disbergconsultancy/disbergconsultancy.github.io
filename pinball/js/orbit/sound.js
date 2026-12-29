@@ -4,6 +4,7 @@ const N = { a: 440, c: 523.25, d: 587.33, e: 659.25, g: 783.99, A: 880, C: 1046.
 const run = (keys, gap, vol, type = 'square') => [...keys].forEach((k, i) => { zap(N[k], N[k] * .998, gap * 1.7, vol, type, i * gap); zap(N[k] / 2, N[k] / 2, gap * 1.7, vol * .5, 'sawtooth', i * gap); });
 const boom = (vol = 1) => { thump(70, .7, vol); click(180, .5, vol * .7); };
 const S = {
+  pin: () => { thump(120, .14, 1.2); click(900, .08, .9); click(2600, .06, .5, .02); zap(220, 1320, .28, .14, 'sawtooth'); }, pinsSet: () => { click(1200, .06, .6); click(1500, .06, .5, .09); run('eA', .08, .1); }, draw: e => click(700 + 900 * e.c, .03, .16),
   start: () => { run('aceA', .09, .12); boom(.6); whoosh(200, 2600, .8, .2); },
   feed: () => { thump(120, .08, .4); click(900, .05, .25); }, plunge: e => { thump(90, .12, .5 + .3 * e.c); click(500, .1, .35); zap(110, 330 + 500 * e.c, .5, .07, 'sawtooth'); },
   flip: () => { thump(150, .06, 1.2); click(2200, .03, .9); }, unflip: () => { thump(95, .05, .5); click(1200, .02, .35); },

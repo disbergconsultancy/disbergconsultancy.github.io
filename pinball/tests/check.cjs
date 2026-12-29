@@ -17,6 +17,20 @@ for (const c of [.05, .2, .5, .6, .7, .8, .9, 1]) {
   if (c <= .2) ok(!g.launched && g.laneBall(), `plunger at ${c} should roll back`);
 }
 
+// the safety pins: one shot each, free while the ball is saved anyway, and they can be earned back
+for (const i of [0, 1]) {
+  const g = new Game(rand); g.start(); g.launched = true; g.skill = false; g.balls[0].auto = false;
+  const lose = () => { const b = g.balls[0]; Object.assign(b, { x: i ? 470 : 36, y: 840, vx: 0, vy: 500, rail: null }); g.take(); for (let k = 0; k < 60; k++) g.step(); return g.take().some(e => e.type === 'pin') && b.vy < 0; };
+  g.saveT = 5; ok(lose() && g.pins[i], 'a pin is used up while the ball is still safe'); g.saveT = 0;
+  ok(lose() && !g.pins[i] && g.pins[1 - i], 'a pin does not shoot the ball back once'); ok(!lose(), 'a pin works twice'); g.setPins(); ok(g.pins[i] && lose(), 'a pin cannot be earned back');
+}
+// pulling the plunger by hand: it stays where you hold it, and letting go near the start does nothing
+{
+  const g = new Game(rand); g.start(); for (let i = 0; i < 600; i++) g.step(); g.drawPull(.4); for (let i = 0; i < 500; i++) g.step(); ok(g.pull === .4, 'the plunger creeps while you hold it');
+  g.drawPull(0); g.setPull(false); for (let i = 0; i < 500; i++) g.step(); ok(g.laneBall() && !g.launched && Math.abs(g.laneBall().vy) < 30, 'the ball leaves without a pull');
+  g.drawPull(3); ok(g.pull === 1, 'the plunger can be pulled too far'); g.setPull(false); for (let i = 0; i < 4000 && !g.launched; i++) g.step(); ok(g.launched, 'a full pull by hand does not launch');
+}
+
 // 2. a ball can be caught and held on a raised flipper
 {
   const g = new Game(rand); g.start(); g.launched = true; g.flip(0, true);

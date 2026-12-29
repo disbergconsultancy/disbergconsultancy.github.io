@@ -16,6 +16,7 @@ const T = {
   saucerSide: [...arc(455, 358, 23, 330, 400, 5), [492, 406], [464, 446]],
   standups: { a: [464, 446], b: [492, 540], n: 3 },
   leftTarget: { a: [14, 556], b: [14, 616] },
+  pins: [1000, 860],                    // softer than usual: from here a hard kick goes right round and out again
   spinner: { x0: 14, x1: 64, y: 316 },
   // wire rails over the table; way-points are x, y, height. Two start as ramps you shoot, one at the kicker under the lasso
   rails: {
@@ -70,7 +71,7 @@ class Game extends E.Game {
   resetPlayer() {
     super.resetPlayer();
     this.stampedes = 0; this.done = { stampede: false, bull: false, meteor: false }; this.noonLit = false; this.ramps = 0; this.spins = 0; this.stampedeLit = false; this.extraLit = false; this.extraGiven = false;
-    this.lit = { stand: [false, false, false], rescue: false };
+    this.lit = { stand: [false, false, false] };
     this.resetBall();
   }
   resetBall() {
@@ -178,7 +179,7 @@ class Game extends E.Game {
       this.played(); this.add(500); this.emit('stand', { i: s.i });
       if (!this.lit.stand[s.i]) {
         this.lit.stand[s.i] = true; this.addBonus();
-        if (this.lit.stand.every(Boolean)) { this.lit.rescue = true; this.say('Outlane rescue is lit', 2.5); this.emit('award'); }
+        if (this.lit.stand.every(Boolean)) { this.setPins(); this.emit('award'); }
         else this.say('Bumper lit: 1,000', 1.5);
       }
     } else if (s.on === 'spinTarget') {
@@ -254,9 +255,10 @@ class Game extends E.Game {
     if (this.state === 'play' && !this.tilted && ++this.spins >= 25) { this.spins = 0; if (!this.meteorT && !this.noon) this.shower(20); }
   }
   gatePassed(b, id) { if (id === 1 && !this.tilted) { this.add(2000); if (!this.shot('orbit')) this.say('Orbit 2,000', 1.3); } }
-  rolled(kind, i, b) {
+  // the bullseyes set the pins, so they start again once one has been used
+  pinUsed() { if (this.lit.stand.every(Boolean)) this.lit.stand.fill(false); }
+  rolled(kind, i) {
     this.add(kind === 'out' ? 2000 : 500); this.emit('roll', { kind, i });
-    if (kind === 'out' && this.lit.rescue && this.saveT <= 0) { this.lit.rescue = false; this.lit.stand.fill(false); b.rescued = true; }
   }
   sensors(b, ox, oy) {
     if (b.y < 160) T.lanes.forEach((l, i) => { if (this.enter(b, 'l' + i, Math.abs(b.x - l.x) < 17 && Math.abs(b.y - l.y) < 9)) this.lane(i, b); });
@@ -287,7 +289,7 @@ class Game extends E.Game {
     L.jackpot = this.multiball ? blink(4) : 0;
     L.extra = this.extraLit ? blink(2.5) : 0;
     L.spinner = this.spinLit > 0 ? (this.spinLit < 4 ? blink(5) : 1) : 0;
-    L.rescue0 = L.rescue1 = on(this.lit.rescue);
+    L.pin0 = on(this.pins[0]); L.pin1 = on(this.pins[1]);
     L.again = this.saveT > 0 ? (this.saveT < 3 ? blink(6) : blink(2)) : on(this.extraBalls);
     return L;
   }

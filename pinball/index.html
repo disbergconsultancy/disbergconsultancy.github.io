@@ -36,10 +36,11 @@ kbd{font:400 14px/1 "Bowlby One",sans-serif;display:inline-block;background:var(
 #final{font:var(--slant) var(--weight) 46px/1 var(--face),sans-serif;font-variant-numeric:tabular-nums;margin:0 0 14px;overflow-wrap:anywhere}
 #sign{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:16px}
 input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;height:46px;border:3px solid var(--line);border-radius:12px;background:var(--key);color:var(--key-text);padding:0 12px;user-select:text;-webkit-user-select:text}
-#launch,#nudge{position:fixed;z-index:3;bottom:max(12px,env(safe-area-inset-bottom));display:none;touch-action:none}
-#launch{right:max(12px,env(safe-area-inset-right))}#nudge{left:50%;transform:translateX(-50%)}
+#pull{position:fixed;z-index:3;left:0;top:0;display:flex;align-items:center;gap:10px;pointer-events:none;color:#fff;font:500 16px/1.25 Rubik,sans-serif;text-align:right;text-shadow:0 1px 6px #000,0 0 2px #000;animation:pull 1.5s ease-in-out infinite}#pull[hidden]{display:none}@keyframes pull{0%,15%{translate:0 -10px;opacity:.55}70%,100%{translate:0 16px;opacity:1}}@media(prefers-reduced-motion:reduce){#pull{animation:none}}
+#nudge{position:fixed;z-index:3;bottom:max(12px,env(safe-area-inset-bottom));display:none;touch-action:none}
+#nudge{left:50%;transform:translateX(-50%)}
 .touch{display:none}
-@media(pointer:coarse){.playing #launch,.playing #nudge{display:block}.touch{display:block}.desk{display:none}}
+@media(pointer:coarse){.playing #nudge{display:block}.touch{display:block}.desk{display:none}}
 /* a phone on its side: menus and buttons go to the edges, the table keeps the middle */
 @media(max-height:499px) and (min-aspect-ratio:5/4){.sheet{left:auto;right:max(12px,env(safe-area-inset-right));transform:none;width:min(320px,38vw);bottom:12px;max-height:calc(100% - 72px);padding:12px 14px}.sheet .big{font-size:18px;min-height:50px;padding:0 24px}.sheet p{margin-bottom:10px}#final{font-size:32px}h2{font-size:22px;margin-bottom:8px}input{width:110px}#nudge{left:max(12px,env(safe-area-inset-left));transform:none}}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding-bottom:env(safe-area-inset-bottom)}
@@ -50,17 +51,17 @@ input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;
 
 <div id="hud" hidden aria-hidden="true"></div>
 <div class="bar"><button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/><path class="cross" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button><button id="halt" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
-<button id="nudge">Nudge</button><button id="launch" class="big">Hold to launch</button>
+<button id="nudge">Nudge</button><div id="pull" aria-hidden="true" hidden><span>Drag down<br>and let go</span><svg viewBox="0 0 24 60" width="24" height="60"><path d="M12 2v52M3 44l9 10 9-10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 
 <section class="sheet" id="start">
   <div class="pick" role="group" aria-label="Machine"><button data-id="comet" aria-pressed="true">Comet Rodeo</button><button data-id="orbit" aria-pressed="false">Orbit Breaker</button></div>
-  <p class="touch">Tap the left or right side of the screen to flip.</p>
-  <p class="desk">Arrow keys flip. Hold Space for the plunger.</p>
+  <p class="touch">Drag the plunger down and let go. Then tap left or right to flip.</p>
+  <p class="desk">Drag the plunger down and let go. Arrow keys flip.</p>
   <button class="big" id="go">Start game</button>
   <details class="desk"><summary>All the keys</summary><ul class="keys">
     <li>Left flipper <span><kbd>Z</kbd> <kbd>&larr;</kbd></span></li>
     <li>Right flipper <span><kbd>/</kbd> <kbd>&rarr;</kbd></span></li>
-    <li>Plunger, hold <kbd>Space</kbd></li>
+    <li>Plunger: drag it down, or hold <kbd>Space</kbd></li>
     <li>Nudge <span><kbd>A</kbd> <kbd>W</kbd> <kbd>D</kbd></span></li>
     <li>Change view <kbd>C</kbd></li><li>Full screen <kbd>F</kbd></li>
     <li>Music <kbd>J</kbd></li><li>All sound <kbd>S</kbd></li><li>Pause <kbd>P</kbd></li>
@@ -83,6 +84,7 @@ input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;
 <script src="js/engine.js"></script>
 <script src="js/paint.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/real.js"></script>
 <script src="js/steel.js"></script>
 <script src="js/post.js"></script>
 <script src="js/stage.js"></script>
