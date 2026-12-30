@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 // settings are shared by all machines; scores belong to one
-const store = { get: (k, d) => read('comet-rodeo.' + k, d), set: (k, v) => write('comet-rodeo.' + k, v) }, MACHINES = { comet: Comet.machine, orbit: Orbit.machine };
+const store = { get: (k, d) => read('comet-rodeo.' + k, d), set: (k, v) => write('comet-rodeo.' + k, v) }, MACHINES = { comet: Comet.machine, orbit: Orbit.machine, manor: Manor.machine };
 let machine, game, view, renderer, scores, muted = store.get('muted', false), tune = store.get('music', true), mode = store.get('view', 0), paused = false, message = 'Press start', until = 0;
 
 /* ----- page ----- */
@@ -48,7 +48,7 @@ function choose(id) {
   machine = MACHINES[id]; store.set('machine', id); game = new machine.Game(); scores = read(machine.key + 'scores', []); if (!Array.isArray(scores)) scores = [];
   document.body.dataset.machine = id; document.title = machine.name + ' pinball'; Sound.use(id); setTune(tune); showScores();
   for (const b of document.querySelectorAll('.pick button')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
-  const other = MACHINES[id === 'comet' ? 'orbit' : 'comet']; for (const b of document.querySelectorAll('.swap')) { b.textContent = 'Play ' + other.name; b.onclick = () => walk(other.id); }
+  for (const s of document.querySelectorAll('.swap')) s.replaceChildren(...Object.values(MACHINES).filter(m => m.id !== id).map(m => { const b = document.createElement('button'); b.textContent = 'Play ' + m.name; b.onclick = () => walk(m.id); return b; }));
   $('how').replaceChildren(...machine.how.map(([a, t]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = a; li.append(b, t); return li; }));
 }
 function setup() {
@@ -89,7 +89,7 @@ addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) hold(k, e.code, 
 const table = $('table');
 // the plunger: take hold of it, or of the table near it, and pull towards you. The further you pull, the harder it hits
 let drag = null, launches = store.get('launches', 0);
-const waiting = () => game.state === 'play' && !paused && game.laneBall() && !game.laneBall().auto && !game.tilted, reach = () => Math.max(90, Math.min(190, innerHeight * .2));
+const waiting = () => game.state === 'play' && !paused && game.laneBall() && !game.laneBall().auto, reach = () => Math.max(90, Math.min(190, innerHeight * .2));
 function near(e) { if (!view || !waiting()) return false; const k = view.knobAt(); return e.clientX > Math.min(k.x - 130, innerWidth * .6) && e.clientY > k.y - innerHeight * .55; }
 function letGo(fire) { if (!drag) return; drag = null; table.style.cursor = ''; if (!fire) game.drawPull(0); else if (game.pull > .03) { launches++; store.set('launches', launches); } game.setPull(false); }
 table.addEventListener('pointermove', e => {

@@ -10,6 +10,7 @@ const T = {
   ...E.LOWER, hole: HOLE,
   orbitL: [...arc(275, 275, 211, 233.7, 180, 16), [64, 444]],
   orbitR: [...arc(275, 275, 211, 295, 326, 9), [458, 200], [458, 300], [455, 330], [455, 450]],
+  gateLeft: { a: [95, 83], b: [150, 101.5] },                  // its end stands just above the lane wall, or a slow ball settles in the dip between them
   rim: arc(HOLE.x, HOLE.y, 78, -4, 176, 24),
   bumpers: [{ x: 250, y: 293 }, { x: 201, y: 350 }, { x: 299, y: 350 }].map(b => ({ ...b, r: 27 })),
   blockL: [[122, 384], [198, 424], [202, 432], [130, 469], [122, 444]],

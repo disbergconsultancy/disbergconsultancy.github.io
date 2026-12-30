@@ -2,6 +2,7 @@ Copyright (c) 2015 Jonny Pinhorn (jonpinhorn.typedesign@gmail.com)
 Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk),
 Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0)
 Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)
+Copyright 2020 The Grenze Gotisch Project Authors (https://github.com/Omnibus-Type/Grenze-Gotisch)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

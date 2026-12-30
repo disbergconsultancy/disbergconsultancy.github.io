@@ -261,7 +261,7 @@ class Stage {
       let v = state ? state[l.name] || 0 : this.calm ? .8 : Math.pow(Math.max(0, Math.sin(t * 2.4 - l.y * .012 + l.x * .004)), 2);
       if (this.party > 0 && !this.calm) v = Math.sin(t * 16 + i * 1.9) > 0 ? 1 : 0;
       const k = this.level[i] = (this.level[i] || 0) + (v - (this.level[i] || 0)) * fast, c = this.lampColor[i];
-      for (let j = 0; j < 4; j++) { a.setXYZW(i * 4 + j, ...this.look.lit, k); h.setXYZW(i * 4 + j, c.r, c.g, c.b, k * .5); }
+      for (let j = 0; j < 4; j++) { a.setXYZW(i * 4 + j, ...this.look.lit, k); h.setXYZW(i * 4 + j, c.r, c.g, c.b, k * (l.halo || .5)); }
     });
     a.needsUpdate = h.needsUpdate = true;
     // while the score is shown on screen, the backglass behind it dims
@@ -290,5 +290,13 @@ class Stage {
   }
 }
 
-root.Kit = { Stage, V, OX, OZ, merge, rail, band, slab, along, trough, wires };
+// the machines next to the one you play, drawn small. Made once, because you may walk past them more often
+const plain = () => { const [c, g] = Paint.canvas(512, 192); g.fillStyle = '#b8321f'; g.fillRect(0, 0, 512, 192); g.fillStyle = '#fbe9cd'; g.fillRect(0, 150, 512, 10); for (let i = 0; i < 5; i++) { Paint.star(g, 60 + i * 98, 78, 34 - i * 4, 5, .45); g.fill(); } return c; };
+const minis = {}, MINI = { Comet: [[0, 322, 600, 105], p => p.update(9, 188420, '', 2, 0)], Orbit: [[139, 313, 322, 101], p => p.update(1, 0, '', 1, 1286500, null, 9)], Manor: [[139, 323, 322, 81], p => p.update(1, 412650, '', 0, 0, null, 1)] };
+function mini(name) {
+  if (minis[name]) return minis[name]; const A = root[name].Art, [at, show] = MINI[name], small = (c, w, h) => { const [d, g] = Paint.canvas(w, h); g.drawImage(c, 0, 0, w, h); return [d, g]; }, [glass, g] = small(A.backglass(), 600, 430), p = new A.Panel(); for (let i = 0; i < 16; i++) show(p);
+  g.drawImage(p.canvas, ...at); return minis[name] = { glass, field: small(A.playfield().off, 540, 1080)[0], flank: A.flank ? small(A.flank(), 512, 192)[0] : plain(), door: small(A.door(), 330, 242)[0] };
+}
+
+root.Kit = { mini, Stage, V, OX, OZ, merge, rail, band, slab, along, trough, wires };
 })(self);
