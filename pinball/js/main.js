@@ -51,15 +51,25 @@ function choose(id) {
   for (const s of document.querySelectorAll('.swap')) s.replaceChildren(...Object.values(MACHINES).filter(m => m.id !== id).map(m => { const b = document.createElement('button'); b.textContent = 'Play ' + m.name; b.onclick = () => walk(m.id); return b; }));
   $('how').replaceChildren(...machine.how.map(([a, t]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = a; li.append(b, t); return li; }));
 }
-function setup() {
+const loading = f => { $('go').disabled = f < 1; $('go').textContent = f < 1 ? 'Loading ' + Math.round(f * 100) + '%' : 'Start game'; };
+async function setup() {
+  if (machine.load) {
+    loading(0); try { await machine.load(loading); } catch (e) { console.error(e); $('live').textContent = machine.name + ' could not be loaded'; choose('orbit'); } finally { loading(1); }
+  }
   view = new machine.View(renderer, calm); $('hud').replaceChildren(view.panel.canvas); fit();
   // draw it once out of sight, so the first moments are smooth
   view.render(game, 0, message, best(), mode);
 }
+// walk into the hall first; the card with the start button comes when you reach the machine, or as soon as you touch or press anything
+let came = false;
+function arrive() {
+  if (came || calm || !machine.arrive) return; came = true; const b = document.body, show = () => { clearTimeout(late); b.classList.remove('arriving'); removeEventListener('pointerdown', show); removeEventListener('keydown', show); }, late = setTimeout(show, 4300);
+  b.classList.add('arriving'); addEventListener('pointerdown', show); addEventListener('keydown', show);
+}
 let walking = false;
 function walk(id) {
   if (walking || id === machine.id || !view) return; walking = true; saveScore(); release(); Sound.rolling(0); Sound.gallop(false); Sound.hush(false); document.body.classList.remove('ready'); $('hud').hidden = true; sheet('start'); paused = false;
-  setTimeout(() => { const old = view; view = null; old.dispose(); choose(id); requestAnimationFrame(() => { setup(); document.body.classList.add('ready'); walking = false; const b = document.querySelector('.pick [aria-pressed=true]'); if (b) b.focus({ preventScroll: true }); }); }, calm ? 60 : 420);
+  setTimeout(() => { const old = view; view = null; old.dispose(); choose(id); requestAnimationFrame(async () => { await setup(); arrive(); document.body.classList.add('ready'); walking = false; const b = document.querySelector('.pick [aria-pressed=true]'); if (b) b.focus({ preventScroll: true }); }); }, calm ? 60 : 420);
 }
 
 /* ----- input: several keys or fingers can hold the same flipper ----- */
@@ -135,12 +145,12 @@ function fit() { if (!view) return; const w = innerWidth, h = innerHeight, touch
   view.resize(w, h, { top: w < 1000 && !short ? bar : 14, hud: Math.max(bar, hud), bottom: (touch && !short ? 78 : 8) + safe, sheet: short ? 8 : $('start').offsetHeight + 24 || 260, over: short ? 8 : Math.max(300, h * .4) }, wide); }
 
 const asked = store.get('machine', 'comet'); choose(MACHINES[asked] ? asked : 'comet'); setMute(muted); setView(mode); sheet('start');
-Promise.all([...Object.values(MACHINES).flatMap(m => m.fonts), '500 16px Rubik'].map(f => document.fonts.load(f))).catch(() => {}).then(() => {
+Promise.all([...Object.values(MACHINES).flatMap(m => m.fonts), '500 16px Rubik'].map(f => document.fonts.load(f))).catch(() => {}).then(async () => {
   try {
     renderer = new THREE.WebGLRenderer({ canvas: table, antialias: false, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; setup();
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; await setup();
   } catch (e) { console.error(e); $('start').hidden = true; $('nogl').hidden = false; return; }
-  addEventListener('resize', fit); document.body.classList.add('ready'); requestAnimationFrame(frame);
+  addEventListener('resize', fit); arrive(); document.body.classList.add('ready'); requestAnimationFrame(frame);
   window.pinball = { get game() { return game; }, get view() { return view; }, get machine() { return machine; }, renderer, walk };
 });
 })();

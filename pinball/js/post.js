@@ -18,17 +18,21 @@ class Post {
         for (int i = 0; i < 12; i++) { float k = (float(i) + .5) / 12., g = turn + float(i) * 2.399963; vec3 q = at(uv0 + vec2(cos(g), sin(g)) * vec2(px.x / px.y, 1.) * k * R * zoom / -p.z) - p; float l = length(q); o += max(0., dot(q, n) / (l + .5) - .08) * smoothstep(R * 1.5, R * .3, l); }
         gl_FragColor = vec4(vec3(clamp(1. - o * .2, 0., 1.)), 1.); }`, { z: one(this.main.depthTexture), inv: one(new THREE.Matrix4()), px: v2(), zoom: one(1) });
     this.calm = mat(`varying vec2 uv0; uniform sampler2D t; ${place} uniform vec2 px; void main() { float a = 0., w = 0., d = at(uv0).z; for (int i = 0; i < 16; i++) { vec2 u = uv0 + (vec2(i % 4, i / 4) - 1.5) * px; float k = 1. / (1. + abs(at(u).z - d) * .12); a += texture2D(t, u).r * k; w += k; } gl_FragColor = vec4(vec3(a / w), 1.); }`, { t: one(null), z: one(this.main.depthTexture), inv: one(new THREE.Matrix4()), px: v2() });
-    this.mix = mat(`varying vec2 uv0; uniform sampler2D t, a, b, c, d, s, f1, f2; uniform highp sampler2D z; uniform mat4 world; uniform float k, flash, fine, lens, expose; uniform vec3 tint;
+    this.mix = mat(`varying vec2 uv0; vec2 raw() { return uv0; } uniform float photo, focus, time; uniform sampler2D t, a, b, c, d, s, f1, f2; uniform highp sampler2D z; uniform mat4 world; uniform float k, flash, fine, lens, expose; uniform vec3 tint;
       vec3 film(vec3 x) { return x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14); }
-      void main() { vec3 q = texture2D(t, uv0).rgb;
+      // how a video camera turns light into a picture (AgX): bright colours pale gently instead of clipping
+      vec3 agx(vec3 c) { c = mat3(.842479, .0423283, .0423757, .0784336, .878469, .0784336, .0792237, .0791661, .879143) * c; c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / 16.5, 0., 1.); vec3 x2 = c * c, x4 = x2 * x2; c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + .4298 * x2 + .1191 * c - .00232; c = pow(max(c, vec3(0.)), vec3(1.1)); c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.22); c = mat3(1.19688, -.0528968, -.0529716, -.0980209, 1.1519, -.0980435, -.0990297, -.0989612, 1.15107) * c; return pow(max(c, vec3(0.)), vec3(2.2)); }
+      void main() { vec2 uv0 = raw(); if (photo > .5) { vec2 c = raw() - .5; uv0 = .5 + c * (1. + .035 * (dot(c, c) - .25)); } vec3 q = texture2D(t, uv0).rgb; if (photo > .5) { vec2 c = raw() - .5; c *= dot(c, c) * .0042; q.r = texture2D(t, uv0 + c).r; q.b = texture2D(t, uv0 - c).b; }
         if (fine > .5) { vec4 p = world * vec4(vec3(uv0, texture2D(z, uv0).r) * 2. - 1., 1.); p.xyz /= p.w; float l = max(q.r, max(q.g, q.b)); q *= mix(texture2D(s, uv0).r, 1., smoothstep(.7, 1.8, l));
-          float o = max(max(abs(p.x) - 335., -p.z - 690.), -p.y - 430.); o = smoothstep(lens, lens + 330., o); q = mix(mix(q, texture2D(f1, uv0).rgb, min(1., o * 3.)), texture2D(f2, uv0).rgb, smoothstep(.3, 1., o)); }
+          float o = max(max(abs(p.x) - 335., -p.z - 690.), -p.y - 430.); o = smoothstep(lens, lens + 330., o); if (photo > .5) { float dz = (inverse(world) * vec4(p.xyz, 1.)).w; o = max(o * .8, lens > 1000. ? 0. : .42 * clamp(1500. / focus - .5, .25, 1.) * smoothstep(.16, .75, abs(1. - focus / max(1., dz)))); } q = mix(mix(q, texture2D(f1, uv0).rgb, min(1., o * 3.)), texture2D(f2, uv0).rgb, smoothstep(.3, 1., o)); }
         q += (texture2D(a, uv0).rgb * .5 + texture2D(b, uv0).rgb * .55 + texture2D(c, uv0).rgb * .6 + texture2D(d, uv0).rgb * .6) * k;
         q *= tint; vec2 v = uv0 - .5; q *= 1. - dot(v, v) * .8; q += flash * vec3(1., .75, .4);
-        q = film(max(q, vec3(0.)) * .6 * expose) * 1.06; q = max(vec3(0.), mix(vec3(dot(q, vec3(.3, .59, .11))), q, 1.07));
+        if (photo > .5) { q = agx(max(q, vec3(0.)) * expose * vec3(.86, 1., 1.24)); float g = fract(sin(dot(floor(gl_FragCoord.xy / 1.5) + time, vec2(12.9898, 78.233))) * 43758.5453) - .5, h = fract(sin(dot(floor(gl_FragCoord.xy / 1.5) - time, vec2(39.346, 11.135))) * 24634.6345) - .5; q += (vec3(g, g * .8 + h * .2, h) * .5 + g * .5) * (.004 + .03 * sqrt(max(q.g, 0.)) * (1. - q.g)) * .55; gl_FragColor = vec4(max(q, vec3(0.)), 1.);
+#include <colorspace_fragment>
+return; } q = film(max(q, vec3(0.)) * .6 * expose) * 1.06; q = max(vec3(0.), mix(vec3(dot(q, vec3(.3, .59, .11))), q, 1.07));
         float g = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5; q += g * (.003 + .009 * sqrt(max(0., q.g)) * (1. - q.g)); gl_FragColor = vec4(q, 1.);
         #include <colorspace_fragment>
-      }`, { t: one(null), a: one(null), b: one(null), c: one(null), d: one(null), s: one(null), f1: one(null), f2: one(null), z: one(this.main.depthTexture), world: one(new THREE.Matrix4()), k: one(.8), flash: one(0), fine: one(1), lens: one(20), expose: one(1.3), tint: one(new THREE.Color(1, 1, 1)) });
+      }`, { t: one(null), a: one(null), b: one(null), c: one(null), d: one(null), s: one(null), f1: one(null), f2: one(null), z: one(this.main.depthTexture), world: one(new THREE.Matrix4()), k: one(.8), flash: one(0), fine: one(1), lens: one(20), expose: one(1.3), photo: one(0), focus: one(900), time: one(0), tint: one(new THREE.Color(1, 1, 1)) });
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g, this.bright); this.tri.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.tri); this.flash = 0; this.lens = 20;
   }
   size() {
@@ -51,7 +55,7 @@ class Post {
       this.bright.uniforms.t.value = this.main.texture; this.bright.uniforms.px.value.set(1 / this.main.width, 1 / this.main.height); this.pass(this.bright, L[0][0]);
       const B = this.blur.uniforms; L.forEach(([a, b], i) => { B.t.value = i ? L[i - 1][0].texture : a.texture; B.d.value.set(1 / a.width, 0); this.pass(this.blur, b); B.t.value = b.texture; B.d.value.set(0, 1 / a.height); this.pass(this.blur, a); });
     }
-    M.t.value = this.main.texture; ['a', 'b', 'c', 'd'].forEach((k, i) => { M[k].value = L[i][0].texture; }); M.k.value = this.on ? this.strength : 0; M.flash.value = this.flash; M.fine.value = this.fine ? 1 : 0; M.lens.value = this.lens; M.expose.value = this.expose; this.pass(this.mix, null); r.shadowMap.autoUpdate = auto;
+    M.t.value = this.main.texture; ['a', 'b', 'c', 'd'].forEach((k, i) => { M[k].value = L[i][0].texture; }); M.k.value = this.on ? this.strength : 0; M.flash.value = this.flash; M.fine.value = this.fine ? 1 : 0; M.lens.value = this.lens; M.expose.value = this.expose; M.photo.value = this.photo ? 1 : 0; M.focus.value = this.focus || 900; M.time.value = Math.floor(performance.now() / 41) % 97; this.pass(this.mix, null); r.shadowMap.autoUpdate = auto;
   }
 }
 root.Post = Post;

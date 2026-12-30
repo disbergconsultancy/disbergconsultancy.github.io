@@ -63,7 +63,7 @@ class Stage {
     this.max = r.capabilities.getMaxAnisotropy(); const { Room, Toys } = this.kit;
     this.wear = Real.wearTile(); this.build(); this.common(); this.balls = []; this.level = {}; this.room = new Room(this); this.effects();
     this.shots = {}; this.shot = 'room'; this.lean = { x: 0, z: 0 }; this.jolt = 0; this.bang = 0; this.follow = { s: 0, w: 1, x: 0 };
-    this.steel = new Steel(this); this.steel.hide.push(this.mirror, this.sparks, this.room.dust); this.toys = new Toys(this); this.post = new Post(r); this.post.strength = this.look.bloom; this.post.expose = this.look.expose;
+    this.steel = new Steel(this); this.steel.hide.push(this.mirror, this.sparks, this.room.dust); this.toys = new Toys(this); this.post = new Post(r); this.post.strength = this.look.bloom; this.post.expose = this.look.expose; this.post.photo = !!this.look.photo;
     this.gloss = new Real.Gloss(this, this.lacquer.material); this.gloss.k = this.look.lacquer; this.gloss.hide.push(this.lacquer, this.lit, this.halo, this.mirror, this.sparks, this.room.dust); this.portrait();
   }
   tex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, this.max); return t; }
@@ -176,7 +176,7 @@ class Stage {
   // pad: pixels to keep clear. hud: height of the score display used when the backglass is out of sight
   resize(w, h, pad, wide) {
     this.w = w; this.h = h; this.r.setSize(w, h, false); this.post.size(); this.gloss.size(this.post.w, this.post.h); const tall = Math.max(0, Math.min(1, (h / w - .8) / 1.1)), rad = Math.PI / 180, P = (x, y, z) => new THREE.Vector3(x, y, z);
-    this.back.rotation.x = -.3 - .24 * tall; this.mirrorBack.rotation.x = this.back.rotation.x; this.table.position.set(0, 0, 0); this.table.updateMatrixWorld(true);
+    this.back.rotation.x = this.look.tilt ?? -.3 - .24 * tall; this.mirrorBack.rotation.x = this.back.rotation.x; this.table.position.set(0, 0, 0); this.table.updateMatrixWorld(true);
     const both = f => [f(-1), f(1)], onBack = (y, z = 6) => both(s => P(s * 316, y, z).applyMatrix4(this.back.matrixWorld));
     const front = [...both(s => P(s * 312, 48, OZ + 60))], field = [...front, ...both(s => P(s * 290, 34, -OZ - 6))], el = (52 + 9 * tall) * rad, fov = 40 - 8 * tall;
     const all = this.frame([...front, ...onBack(480), ...onBack(480, -92)], (52 + 11 * tall) * rad, 0, 32, pad.top, pad.bottom), near = this.frame(field, el, 0, fov, wide ? 12 : pad.hud, pad.bottom), withBack = [480, 132].map(y => this.frame([...field, ...onBack(y)], el, 0, fov, pad.top, pad.bottom));
@@ -219,8 +219,9 @@ class Stage {
   }
   moveCamera(game, mode, dt, t) {
     const name = this.choose(game, mode, dt), to = name === 'play' ? this.chase(game, mode, dt) : this.shots[name];
+    if (!this.cam && this.look.enter && !this.entered && !this.calm && name === 'room') { const e = this.shots.enter; this.entered = true; this.cam = { pos: e.pos.clone(), mid: e.mid.clone(), fov: e.fov }; this.shot = 'enter'; }
     if (!this.cam) { this.cam = { pos: to.pos.clone(), mid: to.mid.clone(), fov: to.fov }; this.shot = name; }
-    if (name !== this.shot) { this.tween = { pos: this.cam.pos.clone(), mid: this.cam.mid.clone(), fov: this.cam.fov, t: 0, d: this.calm ? .001 : this.shot === 'room' ? 2 : name === 'glass' ? .9 : .7 }; this.shot = name; }
+    if (name !== this.shot) { this.tween = { pos: this.cam.pos.clone(), mid: this.cam.mid.clone(), fov: this.cam.fov, t: 0, d: this.calm ? .001 : this.shot === 'enter' ? this.look.enter : this.shot === 'room' ? 2 : name === 'glass' ? .9 : .7 }; this.shot = name; }
     const c = this.cam, w = this.tween;
     if (w) { w.t += dt / w.d; const u = Math.min(1, w.t), e = u * u * u * (u * (u * 6 - 15) + 10); c.pos.lerpVectors(w.pos, to.pos, e); c.mid.lerpVectors(w.mid, to.mid, e); c.fov = w.fov + (to.fov - w.fov) * e; if (u >= 1) this.tween = null; } else { c.pos.copy(to.pos); c.mid.copy(to.mid); c.fov = to.fov; }
     const cam = this.camera, k = 1 - Math.exp(-dt * 3.2), live = !this.calm && name === 'play' && game.balls.length; let bx = 0, bz = 0;
@@ -229,8 +230,11 @@ class Stage {
     // lean with the ball, breathe a little, and feel the knocks
     this.jolt *= Math.exp(-dt * 14); const j = this.calm ? 0 : this.jolt, q = name === 'room' && !this.calm ? Math.sin(t * .16) * .16 : 0, off = c.pos.clone().sub(c.mid).applyAxisAngle(new THREE.Vector3(0, 1, 0), q);
     cam.position.copy(c.mid).add(off); cam.position.x += this.lean.x * .06 + Math.sin(t * 71) * j; cam.position.y += Math.sin(t * 89) * j - this.lean.z * .03; cam.position.z += this.lean.z * .05;
-    if (!this.calm) { cam.position.x += Math.sin(t * .7) * 3; cam.position.y += Math.sin(t * .9) * 3; }
-    cam.fov = c.fov; cam.aspect = this.w / this.h; cam.updateProjectionMatrix(); cam.lookAt(c.mid.x + this.lean.x * .035, c.mid.y, c.mid.z + this.lean.z * .02);
+    // filmed from the hand: slow drift, a little tremor, a step now and then while walking
+    let hx = 0, hy = 0; if (this.look.photo && !this.calm) { const s = (a, b, c) => Math.sin(t * a) + .6 * Math.sin(t * b + 1.7) + .35 * Math.sin(t * c + 4.1), walk = this.shot === 'room' && this.tween ? 1 : 0; cam.position.x += s(.53, 1.31, 3.7) * 3.4; cam.position.y += s(.47, 1.13, 4.3) * 2.8 + walk * Math.abs(Math.sin(t * 5.2)) * 16; hx = s(.61, 1.9, 5.3) * .0011; hy = s(.71, 2.3, 6.1) * .0011; }
+    else if (!this.calm) { cam.position.x += Math.sin(t * .7) * 3; cam.position.y += Math.sin(t * .9) * 3; }
+    cam.fov = c.fov; cam.aspect = this.w / this.h; cam.updateProjectionMatrix(); cam.lookAt(c.mid.x + this.lean.x * .035, c.mid.y, c.mid.z + this.lean.z * .02); if (hx) { cam.rotateX(hx); cam.rotateY(hy); cam.rotateZ(hy * .6); }
+    if (this.post.photo) this.post.focus = cam.position.distanceTo(c.mid);
     cam.updateMatrixWorld(); const [pw, ph] = this.kit.panel, v = [-1, 1].map(s => new THREE.Vector3(s * (pw / 2 - 10), ph / 2, 0).applyMatrix4(this.score.matrixWorld).project(cam)); this.scoreInView = !(name === 'play' && mode === 0 && !this.calm) && v.every(p => Math.abs(p.x) < 1.02 && p.y < .97 && p.y > -1);
   }
 

@@ -7,7 +7,7 @@ const vert = `
 varying vec3 vN, vW, vO; uniform mat3 roll;
 void main() { vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vO = roll * normalize(position); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const frag = `
-varying vec3 vN, vW, vO; uniform samplerCube cube; uniform vec3 at; uniform float heat;
+varying vec3 vN, vW, vO; uniform samplerCube cube; uniform vec3 at; uniform float heat, gain;
 float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
@@ -24,7 +24,7 @@ void main() {
   c = mix(c * vec3(.80, .83, .87), c, pow(1. - nv, 4.));
   c = c * 1.12 + pow(c, vec3(2.)) * .22;                           // steel has deep darks and hard lights
   c *= mix(.3, 1., smoothstep(-1., -.25, n.y));                      // dark where it meets the table
-  c += vec3(1., .32, .06) * heat * (.25 + pow(1. - nv, 2.) * 2.2);
+  c *= gain; c += vec3(1., .32, .06) * heat * (.25 + pow(1. - nv, 2.) * 2.2);
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`;
@@ -34,7 +34,7 @@ class Steel {
   make() {
     const v = this.view, rt = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(R * .9, 7000, rt);
     cam.coordinateSystem = v.r.coordinateSystem; cam.updateCoordinateSystem(); cam.children.forEach(c => c.layers.enable(1)); v.scene.add(cam);
-    const m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: { cube: { value: rt.texture }, at: { value: new THREE.Vector3() }, roll: { value: new THREE.Matrix3() }, heat: { value: 0 } } }));
+    const m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: { cube: { value: rt.texture }, at: { value: new THREE.Vector3() }, roll: { value: new THREE.Matrix3() }, heat: { value: 0 }, gain: { value: 1 } } }));
     m.castShadow = true; v.table.add(m); this.list.push({ m, cam, rt, q: new THREE.Quaternion(), face: 0, fresh: true, x: 0, y: 0 });
   }
   update(balls, dt, heat) {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Comet Rodeo pinball</title>
-<meta name="claude:search" content="Three pinball machines, playable in the browser in 3D. Comet Rodeo is a 1960s space-western table: red cabinet, teal playfield, score reels and chimes, with ramps, a pop-up bull, meteor showers and three-ball multiball, in a desert saloon at dusk. Orbit Breaker is a 1990s science-fiction table: a black hole that swallows the ball, a rocket that lifts off, a three-ball lock, missions, a third flipper and a dot-matrix display, in a dark arcade. Midnight Manor is a haunted house table: a front door you knock on, four rooms, a coffin that holds two balls until the dead rise, a clock that strikes midnight, ghosts, bats, carved pumpkins, a crystal ball and a score in glowing nixie tubes, in a candle-lit hall. Arcade game, flipper, pinball table.">
+<meta name="claude:search" content="Three pinball machines, playable in the browser in 3D. Comet Rodeo is a space-western table with score reels and chimes, ramps, a pop-up bull, meteor showers and three-ball multiball, shown as if filmed in a real arcade hall: neon signs, patterned carpet, rows of machines, lamps that light the wood, chrome and glass. Orbit Breaker is a 1990s science-fiction table: a black hole that swallows the ball, a rocket that lifts off, a three-ball lock, missions, a third flipper and a dot-matrix display, in a dark arcade. Midnight Manor is a haunted house table: a front door you knock on, four rooms, a coffin that holds two balls until the dead rise, a clock that strikes midnight, ghosts, bats, carved pumpkins, a crystal ball and a score in glowing nixie tubes, in a candle-lit hall. Arcade game, flipper, pinball table.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#160a18">
 <style>
@@ -33,7 +33,7 @@ kbd{font:400 14px/1 "Bowlby One",sans-serif;display:inline-block;background:var(
 .scores li{display:flex;justify-content:space-between;font-size:18px;padding:5px 0}.scores b{font:var(--slant) var(--weight) 17px/1.4 var(--face),sans-serif;user-select:text}.scores span{font-variant-numeric:tabular-nums}.scores .none{font-size:16px}
 .how{margin:0;padding:0;list-style:none}.how li{margin-bottom:10px;line-height:1.4}.how b{font:var(--slant) var(--weight) 16px/1.3 var(--face),sans-serif;display:block}
 .sheet{position:fixed;z-index:4;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(430px,calc(100% - 32px));max-height:calc(100% - 80px);overflow:auto;background:var(--sheet);border:5px solid var(--line);border-radius:var(--round);padding:20px 22px;text-align:center}
-.sheet p{margin:0 0 14px}.sheet .row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+#start{transition:opacity .6s,visibility .6s}.arriving #start{opacity:0;visibility:hidden}.sheet p{margin:0 0 14px}.sheet .row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
 .sheet .row.swap{margin-top:14px}.sheet details{text-align:left}.sheet .big+details{margin-top:12px}.sheet summary{cursor:pointer;text-align:center;min-height:44px;line-height:44px}
 #final{font:var(--slant) var(--weight) 46px/1 var(--face),sans-serif;font-variant-numeric:tabular-nums;margin:0 0 14px;overflow-wrap:anywhere}
 #sign{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:16px}
@@ -44,6 +44,7 @@ input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;
 .touch{display:none}
 @media(pointer:coarse){.playing #nudge{display:block}.touch{display:block}.desk{display:none}}
 /* a phone on its side: menus and buttons go to the edges, the table keeps the middle */
+@media(min-height:500px) and (min-aspect-ratio:5/4){body[data-machine=comet] #start{left:auto;right:max(5vw,24px);transform:translateY(50%);bottom:50%;width:min(400px,40vw)}}
 @media(max-height:499px) and (min-aspect-ratio:5/4){.sheet{left:auto;right:max(12px,env(safe-area-inset-right));transform:none;width:min(320px,38vw);bottom:12px;max-height:calc(100% - 72px);padding:12px 14px}.sheet .big{font-size:18px;min-height:50px;padding:0 24px}.sheet p{margin-bottom:10px}#final{font-size:32px}h2{font-size:22px;margin-bottom:8px}input{width:110px}#nudge{left:max(12px,env(safe-area-inset-left));transform:none}}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding-bottom:env(safe-area-inset-bottom)}
 </style>
@@ -95,6 +96,7 @@ input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;
 <script src="js/comet/sound.js"></script>
 <script src="js/comet/room.js"></script>
 <script src="js/comet/toys.js"></script>
+<script src="js/comet/photo.js"></script>
 <script src="js/comet/view.js"></script>
 <script src="js/comet/machine.js"></script>
 <script src="js/orbit/sim.js"></script>
