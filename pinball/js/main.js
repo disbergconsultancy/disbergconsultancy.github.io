@@ -54,7 +54,7 @@ function choose(id) {
 const loading = f => { $('go').disabled = f < 1; $('go').textContent = f < 1 ? 'Loading ' + Math.round(f * 100) + '%' : 'Start game'; };
 async function setup() {
   if (machine.load) {
-    loading(0); try { await machine.load(loading); } catch (e) { console.error(e); $('live').textContent = machine.name + ' could not be loaded'; choose('orbit'); } finally { loading(1); }
+    let busy = true; loading(0); try { await machine.load(f => { if (busy) loading(f); }); } catch (e) { console.error(e); $('live').textContent = machine.name + ' could not be loaded'; choose('orbit'); } finally { busy = false; loading(1); }
   }
   view = new machine.View(renderer, calm); $('hud').replaceChildren(view.panel.canvas); fit();
   // draw it once out of sight, so the first moments are smooth
