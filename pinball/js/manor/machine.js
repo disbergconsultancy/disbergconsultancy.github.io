@@ -3,7 +3,7 @@
 'use strict';
 const { Sim, View } = root.Manor, s = n => Math.ceil(n);
 root.Manor.machine = {
-  id: 'manor', name: 'Midnight Manor', key: 'midnight-manor.', Game: Sim.Game, View, music: 'Harpsichord',
+  id: 'manor', name: 'Midnight Manor', key: 'midnight-manor.', Game: Sim.Game, View, load: tell => root.Manor.data.load(tell), music: 'Harpsichord',
   fonts: ['800 40px "Grenze Gotisch"'],
   buzz: { lock: 40, knockDoor: [20, 40, 20, 40, 20], enter: [30, 60, 60], thrown: 25, room: 25, roomDone: [40, 30, 40, 30, 90], ghost: 25, seance: [15, 80, 15, 80, 15], midnight: [80, 300, 80, 300, 80], multiball: [30, 40, 30, 40, 60], jackpot: [40, 30, 80], superjackpot: [60, 40, 60, 40, 140], thirteen: [60, 200, 60, 200, 60, 200, 160] },
   status: g => { const m = g.room; return g.thirteen || g.multiball ? (g.jackpotLit ? 'Super jackpot in the house' : 'Stairs for jackpot') : m ? `${m.hint} ${m.n}/${m.need}  ${s(m.t)}` : g.finalLit ? 'Enter the house. Dare you?' : g.witching > 0 ? `Everything doubled ${s(g.witching)}` : g.comboT > 0 && g.combo ? `Combo ${s(g.comboT)}` : g.open ? 'The door is open' : g.locked === 2 ? 'Wake the dead: coffin' : g.crystal ? 'Ask the crystal ball' : g.locked ? 'One more in the coffin' : ''; },

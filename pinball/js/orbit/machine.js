@@ -3,7 +3,7 @@
 'use strict';
 const { Sim, View } = root.Orbit, s = n => Math.ceil(n);
 root.Orbit.machine = {
-  id: 'orbit', name: 'Orbit Breaker', key: 'orbit-breaker.', Game: Sim.Game, View, music: 'Music',
+  id: 'orbit', name: 'Orbit Breaker', key: 'orbit-breaker.', Game: Sim.Game, View, load: tell => root.Orbit.data.load(tell), music: 'Music',
   fonts: ['italic 800 40px "Exo 2"'],
   buzz: { lock: 40, swallow: [20, 30, 60], launch: 30, mission: 25, missionDone: [40, 30, 40, 30, 90], multiball: [30, 40, 30, 40, 60], jackpot: [40, 30, 80], superjackpot: [60, 40, 60, 40, 140], liftoff: [40, 20, 40, 20, 40, 20, 200] },
   status: g => { const m = g.mission; return g.breaker ? (g.superLit ? 'Super at the black hole' : 'Shoot the ramp') : g.multiball ? (g.superLit ? 'Super at the black hole' : 'Ramp for jackpot') : m ? `${m.hint} ${m.n}/${m.need}  ${s(m.t)}` : g.liftoffLit ? 'Liftoff: shoot the dock' : g.comboT > 0 && g.combo ? `Combo ${s(g.comboT)}` : g.open && !g.skill ? 'Ramp feeds the black hole' : g.dockLit ? 'Shoot the dock' : g.lockLit ? 'Lock is lit' : ''; },

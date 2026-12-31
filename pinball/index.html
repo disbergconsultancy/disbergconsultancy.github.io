@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Comet Rodeo pinball</title>
-<meta name="claude:search" content="Three pinball machines, playable in the browser in 3D. Comet Rodeo is a space-western table with score reels and chimes, ramps, a pop-up bull, meteor showers and three-ball multiball, shown as if filmed in a real arcade hall: neon signs, patterned carpet, rows of machines, lamps that light the wood, chrome and glass. Orbit Breaker is a 1990s science-fiction table: a black hole that swallows the ball, a rocket that lifts off, a three-ball lock, missions, a third flipper and a dot-matrix display, in a dark arcade. Midnight Manor is a haunted house table: a front door you knock on, four rooms, a coffin that holds two balls until the dead rise, a clock that strikes midnight, ghosts, bats, carved pumpkins, a crystal ball and a score in glowing nixie tubes, in a candle-lit hall. Arcade game, flipper, pinball table.">
+<meta name="claude:search" content="Three pinball machines, playable in the browser in 3D and shown as if filmed in a real arcade hall: neon signs, patterned carpet, rows of machines, lamps that light the wood, chrome and glass. Comet Rodeo is a space-western table with score reels and chimes, ramps, a pop-up bull, meteor showers and three-ball multiball. Orbit Breaker is a 1990s science-fiction table: a black hole that swallows the ball, a chrome rocket on its launch pad, a three-ball lock, missions, a third flipper and a dot-matrix display. Midnight Manor is a haunted house table: a front door you knock on, four rooms, a staircase the ball climbs, a coffin that holds two balls until a skeleton rises, a clock that strikes midnight, ghosts, bats, carved pumpkins, candles, a crystal ball and a score in glowing nixie tubes. Arcade game, flipper, pinball table.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#160a18">
 <style>
@@ -44,7 +44,7 @@ input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;
 .touch{display:none}
 @media(pointer:coarse){.playing #nudge{display:block}.touch{display:block}.desk{display:none}}
 /* a phone on its side: menus and buttons go to the edges, the table keeps the middle */
-@media(min-height:500px) and (min-aspect-ratio:5/4){body[data-machine=comet] #start{left:auto;right:max(5vw,24px);transform:translateY(50%);bottom:50%;width:min(400px,40vw)}}
+@media(min-height:500px) and (min-aspect-ratio:5/4){#start{left:auto;right:max(5vw,24px);transform:translateY(50%);bottom:50%;width:min(400px,40vw)}}
 @media(max-height:499px) and (min-aspect-ratio:5/4){.sheet{left:auto;right:max(12px,env(safe-area-inset-right));transform:none;width:min(320px,38vw);bottom:12px;max-height:calc(100% - 72px);padding:12px 14px}.sheet .big{font-size:18px;min-height:50px;padding:0 24px}.sheet p{margin-bottom:10px}#final{font-size:32px}h2{font-size:22px;margin-bottom:8px}input{width:110px}#nudge{left:max(12px,env(safe-area-inset-left));transform:none}}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding-bottom:env(safe-area-inset-bottom)}
 </style>
@@ -90,27 +90,22 @@ input{font:var(--slant) var(--weight) 18px/1 var(--face),sans-serif;width:150px;
 <script src="js/real.js"></script>
 <script src="js/steel.js"></script>
 <script src="js/post.js"></script>
+<script src="js/photo.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/comet/sim.js"></script>
 <script src="js/comet/art.js"></script>
 <script src="js/comet/sound.js"></script>
-<script src="js/comet/room.js"></script>
 <script src="js/comet/toys.js"></script>
-<script src="js/comet/photo.js"></script>
 <script src="js/comet/view.js"></script>
 <script src="js/comet/machine.js"></script>
 <script src="js/orbit/sim.js"></script>
 <script src="js/orbit/art.js"></script>
 <script src="js/orbit/sound.js"></script>
-<script src="js/orbit/room.js"></script>
-<script src="js/orbit/toys.js"></script>
 <script src="js/orbit/view.js"></script>
 <script src="js/orbit/machine.js"></script>
 <script src="js/manor/sim.js"></script>
 <script src="js/manor/art.js"></script>
 <script src="js/manor/sound.js"></script>
-<script src="js/manor/room.js"></script>
-<script src="js/manor/toys.js"></script>
 <script src="js/manor/view.js"></script>
 <script src="js/manor/machine.js"></script>
 <script src="js/main.js"></script>

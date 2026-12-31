@@ -52,10 +52,11 @@ function choose(id) {
   $('how').replaceChildren(...machine.how.map(([a, t]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = a; li.append(b, t); return li; }));
 }
 const loading = f => { $('go').disabled = f < 1; $('go').textContent = f < 1 ? 'Loading ' + Math.round(f * 100) + '%' : 'Start game'; };
+function failed(e) { console.error(e); if (renderer) { $('nogl').firstElementChild.textContent = 'The machines could not be loaded'; $('nogl').lastElementChild.textContent = 'Check your connection, then open this page again.'; } $('start').hidden = true; $('nogl').hidden = false; }
 async function setup() {
-  if (machine.load) {
-    let busy = true; loading(0); try { await machine.load(f => { if (busy) loading(f); }); } catch (e) { console.error(e); $('live').textContent = machine.name + ' could not be loaded'; choose('orbit'); } finally { busy = false; loading(1); }
-  }
+  // if one machine cannot be fetched, stand in front of another
+  let busy = true, ok = false; loading(0); for (const id of [machine.id, ...Object.keys(MACHINES).filter(k => k !== machine.id)]) { if (id !== machine.id) choose(id); try { await machine.load(f => { if (busy) loading(f); }); ok = true; break; } catch (e) { console.error(e); $('live').textContent = machine.name + ' could not be loaded'; } }
+  busy = false; loading(1); if (!ok) throw new Error('nothing could be loaded');
   view = new machine.View(renderer, calm); $('hud').replaceChildren(view.panel.canvas); fit();
   // draw it once out of sight, so the first moments are smooth
   view.render(game, 0, message, best(), mode);
@@ -63,13 +64,13 @@ async function setup() {
 // walk into the hall first; the card with the start button comes when you reach the machine, or as soon as you touch or press anything
 let came = false;
 function arrive() {
-  if (came || calm || !machine.arrive) return; came = true; const b = document.body, show = () => { clearTimeout(late); b.classList.remove('arriving'); removeEventListener('pointerdown', show); removeEventListener('keydown', show); }, late = setTimeout(show, 4300);
+  if (came || calm) return; came = true; const b = document.body, show = () => { clearTimeout(late); b.classList.remove('arriving'); removeEventListener('pointerdown', show); removeEventListener('keydown', show); }, late = setTimeout(show, 4300);
   b.classList.add('arriving'); addEventListener('pointerdown', show); addEventListener('keydown', show);
 }
 let walking = false;
 function walk(id) {
   if (walking || id === machine.id || !view) return; walking = true; saveScore(); release(); Sound.rolling(0); Sound.gallop(false); Sound.hush(false); document.body.classList.remove('ready'); $('hud').hidden = true; sheet('start'); paused = false;
-  setTimeout(() => { const old = view; view = null; old.dispose(); choose(id); requestAnimationFrame(async () => { await setup(); arrive(); document.body.classList.add('ready'); walking = false; const b = document.querySelector('.pick [aria-pressed=true]'); if (b) b.focus({ preventScroll: true }); }); }, calm ? 60 : 420);
+  setTimeout(() => { const old = view; view = null; old.dispose(); choose(id); requestAnimationFrame(async () => { try { await setup(); } catch (e) { return failed(e); } arrive(); document.body.classList.add('ready'); walking = false; const b = document.querySelector('.pick [aria-pressed=true]'); if (b) b.focus({ preventScroll: true }); }); }, calm ? 60 : 420);
 }
 
 /* ----- input: several keys or fingers can hold the same flipper ----- */
@@ -148,8 +149,8 @@ const asked = store.get('machine', 'comet'); choose(MACHINES[asked] ? asked : 'c
 Promise.all([...Object.values(MACHINES).flatMap(m => m.fonts), '500 16px Rubik'].map(f => document.fonts.load(f))).catch(() => {}).then(async () => {
   try {
     renderer = new THREE.WebGLRenderer({ canvas: table, antialias: false, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; await setup();
-  } catch (e) { console.error(e); $('start').hidden = true; $('nogl').hidden = false; return; }
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); await setup();
+  } catch (e) { return failed(e); }
   addEventListener('resize', fit); arrive(); document.body.classList.add('ready'); requestAnimationFrame(frame);
   window.pinball = { get game() { return game; }, get view() { return view; }, get machine() { return machine; }, renderer, walk };
 });

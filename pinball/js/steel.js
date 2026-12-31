@@ -52,11 +52,11 @@ class Steel {
   // take the pictures; only two of the six directions each frame, turn by turn between the balls
   look() {
     const on = this.list.filter(s => s.m.visible); if (!on.length) return;
-    const r = this.view.r, shadow = r.shadowMap.autoUpdate, was = this.hide.map(o => o.visible), scene = this.view.scene; let s = on[this.turn++ % on.length]; const fresh = on.find(o => o.fresh); if (fresh) s = fresh; else if (!this.live) return;
-    this.hide.forEach(o => { o.visible = false; }); r.shadowMap.autoUpdate = false; s.m.visible = false;
+    const r = this.view.r, was = this.hide.map(o => o.visible), scene = this.view.scene; let s = on[this.turn++ % on.length]; const fresh = on.find(o => o.fresh); if (fresh) s = fresh; else if (!this.live) return;
+    this.hide.forEach(o => { o.visible = false; }); s.m.visible = false;
     s.cam.position.copy(s.m.position); s.cam.updateMatrixWorld(true); s.m.material.uniforms.at.value.copy(s.m.getWorldPosition(new THREE.Vector3()));
     for (let k = fresh ? 6 : 2; k > 0; k--) { r.setRenderTarget(s.rt, s.face); r.render(scene, s.cam.children[s.face]); s.face = (s.face + 1) % 6; }
-    r.setRenderTarget(null); s.fresh = false; s.m.visible = true; r.shadowMap.autoUpdate = shadow; this.hide.forEach((o, i) => { o.visible = was[i]; });
+    r.setRenderTarget(null); s.fresh = false; s.m.visible = true; this.hide.forEach((o, i) => { o.visible = was[i]; });
   }
 }
 root.Steel = Steel;

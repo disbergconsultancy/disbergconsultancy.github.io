@@ -3,7 +3,7 @@
 'use strict';
 const { Sim, View } = root.Comet;
 root.Comet.machine = {
-  id: 'comet', name: 'Comet Rodeo', key: 'comet-rodeo.', Game: Sim.Game, View, arrive: true, load: tell => root.Comet.data.load(tell), music: 'Jukebox',
+  id: 'comet', name: 'Comet Rodeo', key: 'comet-rodeo.', Game: Sim.Game, View, load: tell => root.Comet.data.load(tell), music: 'Jukebox',
   fonts: ['400 40px Shrikhand', '400 40px "Bowlby One"'],
   buzz: { bullHit: 22, bullUp: 60, impact: 20, grab: 12, tamed: [40, 30, 40, 30, 90], noon: [60, 60, 60, 60, 120], stampede: [30, 40, 30, 40, 60], jackpot: [40, 30, 40, 30, 80] },
   // a line for the display when nothing special has just happened

@@ -55,7 +55,7 @@ class Gloss {
     // cut away everything below the playfield
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y - .8).applyMatrix4(c.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = c.projectionMatrix, e = P.elements, q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
     cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w; c.projectionMatrixInverse.copy(P).invert();
-    const was = this.hide.map(o => o.visible), auto = r.shadowMap.autoUpdate; this.hide.forEach(o => { o.visible = false; }); r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rt); r.clear(); r.render(scene, c); r.setRenderTarget(null); r.shadowMap.autoUpdate = auto; this.hide.forEach((o, i) => { o.visible = was[i]; });
+    const was = this.hide.map(o => o.visible); this.hide.forEach(o => { o.visible = false; }); r.setRenderTarget(this.rt); r.clear(); r.render(scene, c); r.setRenderTarget(null); this.hide.forEach((o, i) => { o.visible = was[i]; });
   }
 }
 
@@ -64,17 +64,5 @@ function hot(color, k, edge = .28, power = 1.4) {
   const c = new THREE.Color(color).multiplyScalar(k), m = new THREE.ShaderMaterial({ uniforms: { c: { value: c }, e: { value: new THREE.Vector2(edge, power) } }, vertexShader: 'varying vec3 n, p; void main() { vec4 q = modelViewMatrix * vec4(position, 1.); p = -q.xyz; n = normalMatrix * normal; gl_Position = projectionMatrix * q; }',
     fragmentShader: 'varying vec3 n, p; uniform vec3 c; uniform vec2 e; void main() { float v = pow(max(0., dot(normalize(n), normalize(p))), e.y); vec3 q = c * mix(e.x, 1.35, v); q = mix(q, vec3(max(q.r, max(q.g, q.b))), smoothstep(.75, 1., v) * .45); gl_FragColor = vec4(q, 1.); }' }); m.color = c; return m;
 }
-// a moulded lens with a lamp behind it, white on black, to be tinted
-function lens() {
-  const [c, g] = Paint.canvas(128, 128), q = g.createRadialGradient(64, 64, 3, 64, 64, 66); q.addColorStop(0, '#fff'); q.addColorStop(.22, '#e8e8e8'); q.addColorStop(.6, '#7c7c7c'); q.addColorStop(1, '#2c2c2c'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.07)'; g.fillRect(i * 8, 0, 8, 128); g.fillStyle = i % 2 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.05)'; g.fillRect(0, i * 8, 128, 8); } return c;
-}
-// what years of play do to a printed playfield: dull patches, swirls, dirt along the edges and round the posts
-function age(g, w, h, k = 1) {
-  let s = 77; const r = () => (s = s * 16807 % 2147483647) / 2147483647; g.save(); g.lineCap = 'round';
-  for (let i = 0; i < 420; i++) { const x = r() * w, y = r() * h, l = 10 + r() * 70, a = Math.PI / 2 + (r() - .5) * 1.5; g.globalAlpha = (.025 + r() * .06) * k; g.strokeStyle = r() < .6 ? '#fff' : '#000'; g.lineWidth = .25 + r() * .5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .5 + (r() - .5) * 8, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-  for (let i = 0; i < 46; i++) { const x = r() * w, y = r() * h, q = 20 + r() * 80, f = g.createRadialGradient(x, y, 0, x, y, q); g.globalAlpha = (.04 + r() * .07) * k; f.addColorStop(0, r() < .5 ? '#2a1a10' : '#d8c8b0'); f.addColorStop(1, 'rgba(60,40,30,0)'); g.fillStyle = f; g.fillRect(x - q, y - q, q * 2, q * 2); }
-  g.globalAlpha = .5 * k; for (const [a, b, c, d] of [[0, 0, 40, 0], [w, 0, w - 40, 0], [0, 0, 0, 40], [0, h, 0, h - 60]]) { const f = g.createLinearGradient(a, b, c, d); f.addColorStop(0, '#0a0604'); f.addColorStop(1, 'rgba(10,6,4,0)'); g.fillStyle = f; g.fillRect(0, 0, w, h); } g.restore();
-}
-root.Real = { wearTile, worn, Gloss, hot, lens, age };
+root.Real = { wearTile, worn, Gloss, hot };
 })(self);

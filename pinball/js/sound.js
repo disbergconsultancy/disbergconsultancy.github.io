@@ -61,7 +61,7 @@ function babble() {
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 1300; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(out); g.connect(echo); s.start(); return g;
 }
 function hall() {
-  if (!kit.hall) { if (crowd) crowd.gain.setTargetAtTime(0, ac.currentTime, .4); return; } if (!crowd) crowd = babble(); crowd.gain.setTargetAtTime(.07, ac.currentTime, .8);
+  if (!crowd) crowd = babble(); crowd.gain.setTargetAtTime(.07, ac.currentTime, .8);
   if (ac.currentTime < nextGame) return; nextGame = ac.currentTime + 1 + Math.random() * 3.5; const p = ac.createStereoPanner(), f = ac.createBiquadFilter(), was = bus; p.pan.value = Math.random() * 1.8 - .9; f.type = 'lowpass'; f.frequency.value = 1100; f.connect(p); p.connect(out); p.connect(echo); bus = f; const v = .012 + Math.random() * .014, k = Math.floor(Math.random() * 4), b = 220 * Math.pow(2, Math.floor(Math.random() * 12) / 12);
   if (k === 0) for (let i = 0; i < 9; i++) zap(b * [1, 1.25, 1.5, 2][i % 4], b * [1, 1.25, 1.5, 2][i % 4], .09, v, 'square', i * .1); else if (k === 1) for (let i = 0; i < 4; i++) zap(b * 6, b, .16, v, 'square', i * .24); else if (k === 2) for (let i = 0; i < 12; i++) zap(i % 2 ? b : b * 1.12, i % 2 ? b : b * 1.12, .11, v * .8, 'triangle', i * .13); else zap(b, b * 5, .7, v, 'sawtooth'); bus = was;
 }

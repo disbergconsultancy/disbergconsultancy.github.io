@@ -137,7 +137,7 @@ class Game extends E.Game {
     this.witching = 30; this.add(10000); this.say('Midnight! Everything doubled', 4); this.emit('midnight'); this.summon();
   }
 
-  /* ----- ghosts: they drift about, and are gone when a ball goes through them ----- */
+  /* ----- ghosts: they sway on their rods, and are gone when a ball goes through them ----- */
   wantsGhosts() { return this.witching > 0 || this.thirteen || !!(this.room && this.room.id === 'gallery'); }
   summon() {
     const want = this.thirteen ? 3 : 2; if (!this.wantsGhosts()) return;
@@ -147,7 +147,7 @@ class Game extends E.Game {
   moveGhosts() {
     this.ghosts.forEach((g, i) => {
       const s = this.ghostSolids[i]; g.k = Math.max(0, Math.min(1, g.k + (g.up ? DT / .8 : -DT / .35))); if (!g.k) { s.live = false; return; }
-      const [hx, hy] = T.haunts[g.at]; g.p += DT; g.x = hx + Math.sin(g.p * 1.1) * 26; g.y = hy + Math.sin(g.p * 1.7 + 1) * 14;
+      const [hx, hy] = T.haunts[g.at]; g.p += DT; g.x = hx + Math.sin(g.p * 1.1) * 7; g.y = hy + Math.sin(g.p * 1.7 + 1) * 5;
       s.ax = g.x; s.ay = g.y; s.x0 = g.x - 60; s.x1 = g.x + 60; s.y0 = g.y - 60; s.y1 = g.y + 60; s.live = g.up && g.k > .7;
     });
   }

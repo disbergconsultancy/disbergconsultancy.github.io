@@ -10,9 +10,9 @@ WM = Matrix(((U, 0, 0, 0), (0, math.sin(TILT) * U, -math.cos(TILT) * U, -5.4), (
 MATS = {}; ART = None; OBJ = []
 def lin(h): return tuple(((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 if int(h[i:i + 2], 16) > 10 else int(h[i:i + 2], 16) / 255 / 12.92 for i in (1, 3, 5)) + (1,)
 def img(n):
-    i = bpy.data.images.get(n + '.png') or bpy.data.images.load(ART + '/' + n + '.png'); return i
-def mat(name, color='#ffffff', rough=.5, metal=0, image=None, glow=0, glass=0, thin=0, coat=0, kind=None, alpha=False, clip=False):
-    """glow: gives light. glass: see-through. thin: how much light comes through from below. All of it is also written down for the game"""
+    f = next(f for f in (ART + '/' + n + '.png', ART + '/../hall/' + n + '.png') if os.path.exists(f)); return bpy.data.images.get(n + '.png') or bpy.data.images.load(f)
+def mat(name, color='#ffffff', rough=.5, metal=0, image=None, glow=0, glass=0, thin=0, coat=0, kind=None, clip=False, own=False):
+    """glow: gives light. glass: see-through. thin: how much light comes through from below. own: a glow that belongs to this machine's own lamps. All of it is also written down for the game"""
     if name in MATS: return MATS[name]
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; out = nt.nodes['Material Output']; I = b.inputs
     I['Base Color'].default_value = lin(color); I['Roughness'].default_value = rough; I['Metallic'].default_value = metal; I['Coat Weight'].default_value = coat
@@ -28,7 +28,7 @@ def mat(name, color='#ffffff', rough=.5, metal=0, image=None, glow=0, glass=0, t
         t = nt.nodes.new('ShaderNodeBsdfTranslucent'); s = nt.nodes.new('ShaderNodeMixShader'); s.inputs[0].default_value = thin; nt.links.new(b.outputs[0], s.inputs[1]); nt.links.new(t.outputs[0], s.inputs[2]); nt.links.new(s.outputs[0], out.inputs[0])
         if image: nt.links.new(src, t.inputs[0])
         else: t.inputs[0].default_value = lin(color)
-    m['game'] = json.dumps(dict(name=name, color=color, rough=rough, metal=metal, image=image, glow=glow, glass=glass, thin=thin, coat=coat, kind=kind or ('metal' if metal > .5 else 'glow' if glow else 'glass' if glass else 'print' if image else 'plain'), clip=clip)); MATS[name] = m; return m
+    m['game'] = json.dumps(dict(name=name, color=color, rough=rough, metal=metal, image=image, glow=glow, glass=glass, thin=thin, coat=coat, kind=kind or ('metal' if metal > .5 else 'glow' if glow else 'glass' if glass else 'print' if image else 'plain'), clip=clip, own=own)); MATS[name] = m; return m
 
 def mesh(verts, faces, m, uv=None, bevel=0, seg=2, smooth=40, part='table', move=None, name='o', space=None):
     """part: which light map it belongs to. move: the name of the moving thing it is part of. uv: a function from a vertex to u, v"""
@@ -36,7 +36,7 @@ def mesh(verts, faces, m, uv=None, bevel=0, seg=2, smooth=40, part='table', move
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if bevel:
         es = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(25)]; bmesh.ops.bevel(bm, geom=es, offset=bevel * U, segments=seg, profile=.5, affect='EDGES', clamp_overlap=True)
-    bm.to_mesh(me); bm.free(); me.uv_layers.new(name='uv')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(me); bm.free(); me.uv_layers.new(name='uv')
     if uv:
         L = me.uv_layers['uv'].data; inv = WM.inverted() if space == 'W' else None
         for p in me.polygons:
@@ -73,8 +73,8 @@ def tube(pts, r, m, seg=8, closed=False, raw=False, cap=True, **k):
         for j in range(seg): a, b = i * seg, (i + 1) % n * seg; fs.append((a + j, a + (j + 1) % seg, b + (j + 1) % seg, b + j))
     if not closed and cap: fs += [tuple(range(seg)), tuple(range((n - 1) * seg, n * seg))]
     return mesh(vs, fs, m, smooth=60, **k)
-def lathe(prof, at, m, seg=24, axis='h', star=0, uv=None, **k):
-    """prof: (radius, height) pairs. axis h: upright on the table, y: pointing to the player, x: across, W: upright in the room. star: how deep its ribs are"""
+def lathe(prof, at, m, seg=24, axis='h', star=0, uv=None, ring=False, **k):
+    """prof: (radius, height) pairs. axis h: upright on the table, y: pointing to the player, x: across, W: upright in the room. star: how deep its ribs are. ring: open in the middle"""
     vs, fs = [], []; base = (WM @ Vector(at)) if axis[0] == 'W' else P(*at)
     for r, h in prof:
         for j in range(seg):
@@ -82,8 +82,8 @@ def lathe(prof, at, m, seg=24, axis='h', star=0, uv=None, **k):
             vs.append(base + (Vector(d) * U if d else WM.to_3x3() @ Vector({'W': (c, h, s), 'Wz': (c, s, h), 'Wx': (h, c, s)}[axis])))
     for i in range(len(prof) - 1):
         for j in range(seg): fs.append((i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j))
-    if prof[0][0] > .01: fs.append(tuple(range(seg)))
-    if prof[-1][0] > .01: fs.append(tuple(range((len(prof) - 1) * seg, len(prof) * seg)))
+    if prof[0][0] > .01 and not ring: fs.append(tuple(range(seg)))
+    if prof[-1][0] > .01 and not ring: fs.append(tuple(range((len(prof) - 1) * seg, len(prof) * seg)))
     return mesh(vs, fs, m, smooth=38, uv=uv, **k)
 def ball(r, at, m, seg=16, squash=1, **k): return lathe([(r * math.sin(i / 10 * math.pi), -r * squash * math.cos(i / 10 * math.pi)) for i in range(11)], at, m, seg, **k)
 def screw(x, y, h, r=3.6, m='steel', **k):
@@ -106,13 +106,13 @@ def around(posts, r):
         hull += part[:-1]
     return hull
 def rubber(posts, r=5.2, w=3.1, h=14, m='rubber', **k): return tube([(x, y, h) for x, y in around(posts, r)], w, m, 8, closed=True, **k)
-LAMPS = []
-def bulb(x, y, h=13, k=1, seen=True, color=(1, .60, .27)):
+LAMPS = []; POWER = [1]
+def bulb(x, y, h=13, k=1, seen=True, color=(1, .60, .27), base=0):
     """a little incandescent lamp in its socket. The light itself is a separate lamp, so its glass does not get in the way"""
     if seen:
-        lathe([(4.2, 0), (4.2, h - 6), (3.6, h - 5.4), (3.6, h - 3)], (x, y, 0), 'brass', 12)
+        lathe([(4.2, base), (4.2, h - 6), (3.6, h - 5.4), (3.6, h - 3)], (x, y, 0), 'brass', 12)
         for g, prof in (('bulb', [(3.2, h - 3), (3.9, h + 1), (3.7, h + 4), (2.6, h + 7), (0, h + 8.2)]),): o = lathe(prof, (x, y, 0), g, 12, part='none'); o.visible_shadow = o.visible_diffuse = False
-    l = bpy.data.lights.new('gi', 'POINT'); l.energy = 5.5 * k; l.color = color; l.shadow_soft_size = 3.2 * U; o = bpy.data.objects.new('gi', l); o.location = P(x, y, h + 3); bpy.context.scene.collection.objects.link(o); o['group'] = 'gi'; LAMPS.append((x, y, h + 3))
+    l = bpy.data.lights.new('gi', 'POINT'); l.energy = 5.5 * k * POWER[0]; l.color = color; l.shadow_soft_size = 3.2 * U; o = bpy.data.objects.new('gi', l); o.location = P(x, y, h + 3); bpy.context.scene.collection.objects.link(o); o['group'] = 'gi'; LAMPS.append((x, y, h + 3))
 def lamp(kind, at, power, color, group, size=.1, to=None, space='W', **k):
     l = bpy.data.lights.new(group, kind); l.energy = power * (3.2 if group == 'hall' else 2.4); l.color = color; o = bpy.data.objects.new(group, l); o.location = WM @ Vector(at) if space == 'W' else P(*at); o['group'] = group
     if kind == 'AREA': l.shape = 'RECTANGLE'; l.size, l.size_y = size

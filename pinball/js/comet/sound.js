@@ -39,5 +39,5 @@ function beat(t, step, fast) {
   else { if (i === 0 || i === 4) pluck(c[0] + (i ? 7 : 0), t, .7, .5, 'triangle', 700); if (i === 2 || i === 6) for (let k = 1; k < 4; k++) pluck(c[k], t + k * .012, .3, .075, 'triangle', 1800); if (i % 2 === 0) brush(t, i % 4 ? .06 : .03, 4200, .09); }
   return len * (fast ? 1 : i % 2 ? .9 : 1.1);
 }
-return { S, beat, cut: 1900, pan: .45, hall: true };
+return { S, beat, cut: 1900, pan: .45 };
 };

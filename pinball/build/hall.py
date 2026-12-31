@@ -4,7 +4,7 @@ import random
 FLOOR, TOP = -874, 2050; X0, X1, Z0, Z1 = -4600, 4600, -5600, 4200
 def neon(pts, color, r=9, k=16, **kw):
     n = 'neon' + color; mat(n, color, glow=k); return tube([WM @ Vector(p) for p in pts], r, n, 8, raw=True, part='none', **kw)
-def build(cabinet):
+def build(cabinet, row):
     k = dict(part='hall'); s = dict(part='shell'); rnd = random.Random(3)
     mat('carpet', image='carpet', rough=.95); mat('wallDark', '#1b1420', .8); mat('ceiling', '#0c0b10', .9); mat('trim', '#2a2028', .45); mat('duct', '#4a4a50', .45, 1); mat('panel', '#241019', .6); mat('stool', '#8a1618', .35); mat('post', '#17141c', .5); mat('counter', image='walnut', rough=.4)
     def quad(a, b, c, d, m, uv=None, n=1):   # split up, so the light on it has room to vary
@@ -18,7 +18,7 @@ def build(cabinet):
     for z in (-900, 1500): wbox(-3800, 3800, TOP - 210, TOP - 190, z - 14, z + 14, 'post', **k)
 
     # the row of pinball machines this one stands in
-    for x, a in ((-1660, 'orbit'), (-820, 'manor'), (820, 'orbit'), (1660, 'manor')): cabinet(x, a, own=False, part='hall')
+    for x, a in row: cabinet(x, a, own=False, part='hall')
     # video games: along the back, and down both sides
     sides = [('#10131c', '#e8357f'), ('#1c0f14', '#f2b32a'), ('#0e1a22', '#23b7c9'), ('#160f22', '#8a55e8')]
     for i in range(4): mat(f'screen{i}', image=f'screen{i}', glow=5); mat(f'vside{i}', sides[i][0], .4); mat(f'marquee{i}', sides[i][1], glow=4)

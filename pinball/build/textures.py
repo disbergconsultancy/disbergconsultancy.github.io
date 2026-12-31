@@ -1,7 +1,7 @@
-"""Build step 2: python textures.py <folder from export.cjs>. Puts the print on real maple, lights the backglass with bulbs, weaves the carpet."""
-import sys, math, numpy as np
+"""Build step 2: python textures.py <work folder> <machine>. Puts the print on real maple, lights the backglass with bulbs, weaves the carpet."""
+import sys, os, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-D = sys.argv[1] + '/'; R = np.random.default_rng(4)
+WORK, ID = sys.argv[1:3]; D = f'{WORK}/{ID}/'; R = np.random.default_rng(4)
 load = lambda n, m='RGBA': np.asarray(Image.open(D + n + '.png').convert(m), np.float32) / 255
 def save(n, a): Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(D + n + '.png'); print(n, a.shape)
 def noise(h, w, sy, sx):
@@ -21,7 +21,9 @@ f = load('field'); h, w = f.shape[:2]; m = wood(h, w, rgb('#b9854c'), rgb('#e6c0
 ink = f[..., :3] * (1 + (grain - 1) * .16) * (1 - .05 * (noise(h, w, 7, 7)[..., None] - .5)); o = ink * a + m * (1 - a)
 # worn lanes: lighter where balls have rolled for years, grey dirt round the posts and along the edges
 wear = np.zeros((h, w), np.float32); im = Image.new('L', (w // 4, h // 4)); d = ImageDraw.Draw(im); k = w / 4 / 540
-for p in [[(253, 720), (253, 980)], [(82, 790), (150, 900), (230, 960)], [(424, 790), (356, 900), (276, 960)], [(253, 480), (253, 560)], [(39, 470), (39, 760)], [(170, 160), (285, 300)], [(320, 180), (330, 420)]]: d.line([(x * k, y * k) for x, y in p], fill=150, width=int(34 * k), joint='curve')
+LANES = [[(253, 720), (253, 980)], [(82, 790), (150, 900), (230, 960)], [(424, 790), (356, 900), (276, 960)], [(39, 470), (39, 760)]]
+for p in LANES + dict(comet=[[(253, 480), (253, 560)], [(170, 160), (285, 300)], [(320, 180), (330, 420)]], orbit=[[(93, 480), (150, 700)], [(378, 480), (300, 700)], [(431, 470), (330, 760)]], manor=[[(268, 330), (258, 520)], [(366, 480), (290, 720)], [(425, 480), (330, 740)]])[ID]: 
+    d.line([(x * k, y * k) for x, y in p], fill=150, width=int(34 * k), joint='curve')
 wear = np.asarray(im.filter(ImageFilter.GaussianBlur(9 * k)).resize((w, h), Image.BICUBIC), np.float32) / 255 * np.clip((noise(h, w, 60, 30) - .3) * 1.8, 0, 1)
 o = o * (1 - .22 * wear[..., None]) + np.array([.80, .70, .55]) * .22 * wear[..., None]
 dirt = np.clip((noise(h, w, 420, 420) - .55) * 2, 0, 1) * .16 + np.clip((noise(h, w, 90, 90) - .6) * 2, 0, 1) * .10
@@ -41,12 +43,22 @@ for n in ['flank', 'front']:
 b = load('backglass', 'RGB'); h, w = b.shape[:2]; y, x = np.mgrid[0:h, 0:w] / (h / 860); l = np.zeros((h, w), np.float32)
 for by in range(70, 640, 125):
     for bx in range(80, 1200, 130): l += np.exp(-((x - bx - (by // 125 % 2) * 60) ** 2 + (y - by) ** 2) / (2 * 62 ** 2))
-l = np.clip(l, 0, 1.5) * (y < 632) + .55 * (y >= 632); lin = b ** 2.2 * (.42 + .72 * l[..., None]); alpha = Image.new('L', (w, h), 255); d = ImageDraw.Draw(alpha); s = h / 860
-for i in range(7): X = 28 + i * 92 + (12 if i > 0 else 0) + (12 if i > 3 else 0); d.rounded_rectangle([X * s, 664 * s, (X + 84) * s, 788 * s], 8 * s, fill=0)
-d.rounded_rectangle([20 * s, 798 * s, 1180 * s, 850 * s], 8 * s, fill=0)
-for i in (1, 2, 3): c = 770 + i * 96; d.ellipse([(c - 37) * s, (726 - 37) * s, (c + 37) * s, (726 + 37) * s], fill=0)
-edge = np.asarray(alpha.filter(ImageFilter.MaxFilter(3)), np.float32) / 255; ring = np.asarray(alpha.filter(ImageFilter.MinFilter(9)), np.float32) / 255; gold = np.clip(edge - ring, 0, 1)[..., None]; lin = lin * (1 - gold) + np.array(rgb('#ffc933')) ** 2.2 * .6 * gold; aa = np.asarray(alpha, np.float32)[..., None] / 255
+l = np.clip(l, 0, 1.5) * (y < (632 if ID == 'comet' else 598)) + (.55 if ID == 'comet' else .2) * (y >= (632 if ID == 'comet' else 598)); TUBE = .5 + .75 * np.exp(-((y - 300) / 230) ** 2)      # the later machine has two fluorescent tubes behind its glass
+l = l if ID != 'orbit' else TUBE * (y < 598) + .16 * (y >= 598)
+lin = b ** 2.2 * (.42 + .72 * l[..., None]); alpha = Image.new('L', (w, h), 255); d = ImageDraw.Draw(alpha); s = h / 860
+if ID == 'comet':
+    for i in range(7): X = 28 + i * 92 + (12 if i > 0 else 0) + (12 if i > 3 else 0); d.rounded_rectangle([X * s, 664 * s, (X + 84) * s, 788 * s], 8 * s, fill=0)
+    d.rounded_rectangle([20 * s, 798 * s, 1180 * s, 850 * s], 8 * s, fill=0)
+    for i in (1, 2, 3): c = 770 + i * 96; d.ellipse([(c - 37) * s, (726 - 37) * s, (c + 37) * s, (726 + 37) * s], fill=0)
+else: d.rounded_rectangle([v * s for v in dict(orbit=(280, 628, 920, 826), manor=(275, 625, 925, 829))[ID]], 9 * s, fill=0)
+edge = np.asarray(alpha.filter(ImageFilter.MaxFilter(3)), np.float32) / 255; ring = np.asarray(alpha.filter(ImageFilter.MinFilter(9)), np.float32) / 255; gold = np.clip(edge - ring, 0, 1)[..., None]; lin = lin * (1 - gold * (ID == 'comet')) + np.array(rgb('#ffc933')) ** 2.2 * .6 * gold * (ID == 'comet'); aa = np.asarray(alpha, np.float32)[..., None] / 255
 im = Image.fromarray((np.clip(np.concatenate([np.clip(lin, 0, 1) ** (1 / 2.2), aa], 2), 0, 1) * 255).astype(np.uint8)); im.resize((1800, 1290), Image.LANCZOS).save(D + 'backglassLit.png')
+
+# how this machine looks to someone who plays the one next to it
+os.makedirs(WORK + '/hall', exist_ok=True); g = Image.open(D + 'backglassLit.png').convert('RGBA'); base = Image.new('RGBA', g.size, '#050304'); s = Image.open(D + 'score.png').convert('RGBA'); X, Y, W_, H_ = [v * g.width / 1200 for v in dict(comet=(0, 650, 1200, 210), orbit=(276, 624, 648, 206), manor=(270, 620, 660, 214))[ID]]; base.paste(s.resize((round(W_), round(H_)), Image.LANCZOS), (round(X), round(Y))); base.alpha_composite(g)
+base.convert('RGB').resize((900, 645), Image.LANCZOS).save(f'{WORK}/hall/{ID}Glass.png'); Image.open(D + 'fieldWood.png').resize((540, 1080), Image.LANCZOS).save(f'{WORK}/hall/{ID}Field.png'); Image.open(D + 'flankWorn.png').resize((1024, 512), Image.LANCZOS).save(f'{WORK}/hall/{ID}Flank.png')
+if ID != 'comet': sys.exit()                  # the hall itself is made once
+D = WORK + '/hall/'
 
 # carpet with everything an arcade carpet has to have
 N = 2048; S = 2; im = Image.new('RGB', (N * S, N * S), '#0d0b1c'); d = ImageDraw.Draw(im); col = ['#e8357f', '#23b7c9', '#f2b32a', '#7a45d8', '#48b862', '#ea6a2a']

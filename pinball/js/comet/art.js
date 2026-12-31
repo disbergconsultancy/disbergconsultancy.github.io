@@ -79,59 +79,7 @@ lamp('spinner', 39, 462, 16, C.red, '', { arrow: true });
 lamp('pin0', 36, 768, 12, C.sky, '', { star: true }); lamp('pin1', 470, 768, 12, C.sky, '', { star: true });
 lamp('again', 253, 882, 19, C.red, '', { again: true });
 
-function drawLamp(g, l, on) {
-  const shape = grow => {
-    if (l.pill) { g.beginPath(); g.roundRect(l.x - l.r - grow, l.y - l.pill - grow, (l.r + grow) * 2, (l.pill + grow) * 2, l.pill + grow); }
-    else if (l.star) star(g, l.x, l.y, l.r + 3 + grow, 5, .55);
-    else if (l.arrow) path(g, [[l.x, l.y - 24 - grow], [l.x + 17 + grow, l.y + 2], [l.x + 8 + grow * .7, l.y + 2], [l.x + 8 + grow * .7, l.y + 24 + grow], [l.x - 8 - grow * .7, l.y + 24 + grow], [l.x - 8 - grow * .7, l.y + 2], [l.x - 17 - grow, l.y + 2]]);
-    else { g.beginPath(); g.arc(l.x, l.y, l.r + grow, 0, TAU); }
-  };
-  if (!on) { shape(2.6); g.fillStyle = C.cream; g.fill(); }
-  shape(0); g.fillStyle = l.color; g.fill();
-  g.save(); shape(0); g.clip();
-  if (on) { const q = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r * 1.25); q.addColorStop(0, '#fffdf0'); q.addColorStop(.45, 'rgba(255,250,215,.75)'); q.addColorStop(1, 'rgba(255,255,255,.1)'); g.fillStyle = q; }
-  else g.fillStyle = 'rgba(48,14,52,.42)';
-  g.fillRect(l.x - 60, l.y - 60, 120, 120); g.restore();
-  const ink = on ? C.plum : C.cream;
-  if (l.label) text(g, l.label, l.x, l.y + .8, l.pill ? 9.2 : l.r * (l.label.length > 1 ? .82 : 1.12), ink);
-  if (l.again) { text(g, 'Shoot', l.x, l.y - 5.5, 9, ink); text(g, 'again', l.x, l.y + 5.5, 9, ink); }
-}
 
-function playfield() {
-  const k = 2, [c, g] = canvas(T.W * k, T.H * k); g.scale(k, k);
-  g.fillStyle = C.teal; g.fillRect(0, 0, T.W, T.H);
-  rays(g, MOON.x, MOON.y, 1100, 22, '#1ba1a3', .07);
-  // night sky over the bumpers
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(540, 0); g.lineTo(540, 372); g.bezierCurveTo(420, 470, 330, 410, 253, 440); g.bezierCurveTo(170, 476, 70, 420, 0, 470); g.closePath(); g.fillStyle = C.plum; g.fill(); g.strokeStyle = C.yellow; g.lineWidth = 6; g.stroke();
-  let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 46; i++) { const x = rnd() * 540, y = rnd() * 390, r = 1.5 + rnd() * 5; star(g, x, y, r, 4, .28); g.fillStyle = i % 3 ? C.cream : C.sky; g.fill(); }
-  planet(g, 420, 235, 21, C.orange, C.red); planet(g, 118, 268, 15, C.sky, C.teal);
-  // starbursts under the bumpers
-  T.bumpers.forEach((b, i) => { star(g, b.x, b.y, 60, 16, .72); g.fillStyle = [C.red, C.yellow, C.sky][i]; g.fill(); disc(g, b.x, b.y, 41, C.cream); });
-  // desert round the flippers
-  g.save(); g.translate(0, 1080); mesas(g, 540, 0, 330, C.orange, C.red); g.restore();
-  // moon and rider
-  star(g, MOON.x, MOON.y, 142, 40, .95); g.fillStyle = C.plum; g.fill();
-  disc(g, MOON.x, MOON.y, MOON.r + 2, C.yellow); disc(g, MOON.x, MOON.y, MOON.r - 5, C.cream);
-  g.fillStyle = '#f6dcae'; for (const [x, y, r] of [[-58, -34, 14], [-66, 22, 9], [60, 52, 13], [62, -58, 8], [-10, 76, 9]]) disc(g, MOON.x + x, MOON.y + y, r, '#f6dcae');
-  rider(g, MOON.x, MOON.y + 12, .6);
-  // lettering
-  const tag = (t, x, y, sz = 11, a = 'center', col = C.cream) => text(g, t, x, y, sz, col, { a });
-  lamps.filter(l => l.tag).forEach(l => tag(l.tag, l.x, l.y + 21, 8.5));
-  tag('Lasso', 418, 380, 12, 'center', C.yellow);
-  tag('1,000', 39, 498, 10.5); tag('when lit', 39, 510, 8.5);
-  g.save(); g.translate(40, 586); g.rotate(-Math.PI / 2); tag('Lights spinner', 0, 0, 10); g.restore();
-  for (const x of [36, 470]) { tag('Pin', x, 791, 8.5); star(g, x, 816, 6, 4, .3); g.fillStyle = C.yellow; g.fill(); }
-  for (const x of [82, 424]) { star(g, x, 816, 6, 4, .3); g.fillStyle = C.yellow; g.fill(); }
-  tag('Bonus x 1,000', 253, 738, 10);
-  tag('Lights', 444, 560, 9.5); tag('bumpers', 444, 571, 9.5);
-  // shooter lane
-  g.fillStyle = C.deep; g.fillRect(495, 303, 45, 777); g.fillStyle = C.yellow;
-  for (let y = 430; y < 960; y += 62) { path(g, [[517, y], [527, y + 20], [517, y + 14], [507, y + 20]]); g.fill(); }
-  lamps.forEach(l => drawLamp(g, l, false));
-  const [d, h] = canvas(T.W * k, T.H * k); h.scale(k, k); lamps.forEach(l => drawLamp(h, l, true));
-  Real.age(g, T.W, T.H, 1); return { off: c, on: d };
-}
 
 function backglass() {
   const [c, g] = canvas(1200, 860), W = 1200, H = 860;
@@ -182,22 +130,8 @@ class Panel {
   }
 }
 
-function capArt(i) {
-  const [c, g] = canvas(256, 256); disc(g, 128, 128, 128, [C.red, C.yellow, '#35b7b5'][i]);
-  star(g, 128, 128, 104, 12, .62); g.fillStyle = C.cream; g.fill(); disc(g, 128, 128, 50, C.plum); star(g, 128, 128, 36, 5, .45); g.fillStyle = C.yellow; g.fill(); return c;
-}
 function face(ch, bg, fg) { const [c, g] = canvas(128, 128); g.fillStyle = bg; g.fillRect(0, 0, 128, 128); text(g, ch, 64, 70, 100, fg); return c; }
 function bull(bg) { const [c, g] = canvas(128, 128); g.fillStyle = bg; g.fillRect(0, 0, 128, 128); disc(g, 64, 64, 50, C.cream); disc(g, 64, 64, 34, bg); disc(g, 64, 64, 16, C.cream); return c; }
 function spinnerArt() { const [c, g] = canvas(256, 192); g.fillStyle = C.yellow; g.fillRect(0, 0, 256, 192); star(g, 128, 98, 84, 5, .45); g.fillStyle = C.red; g.fill(); g.strokeStyle = C.plum; g.lineWidth = 12; g.strokeRect(6, 6, 244, 180); return c; }
-function slingArt() { const [c, g] = canvas(256, 512); g.fillStyle = C.yellow; g.fillRect(0, 0, 256, 512); rays(g, 60, 420, 700, 20, C.orange); star(g, 76, 372, 58, 5, .45); g.fillStyle = C.red; g.fill(); g.strokeStyle = C.plum; g.lineWidth = 7; g.stroke(); return c; }
-function apron() {
-  const [c, g] = canvas(1016, 260); g.fillStyle = C.red; g.fillRect(0, 0, 1016, 260); rays(g, 508, 330, 900, 34, '#cf2f28');
-  text(g, 'Comet Rodeo', 508, 206, 66, C.cream, { f: 'Shrikhand', line: C.plum, lw: 14 }); return c;
-}
-function door() {
-  const [c, g] = canvas(600, 440); g.fillStyle = C.plum; g.fillRect(0, 0, 600, 440); g.strokeStyle = C.yellow; g.lineWidth = 12; g.strokeRect(16, 16, 568, 408);
-  star(g, 300, 120, 84, 5, .45); g.fillStyle = C.yellow; g.fill(); text(g, 'Free play', 300, 262, 64, C.cream, { f: 'Shrikhand' });
-  for (const x of [215, 385]) { g.fillStyle = C.red; g.beginPath(); g.roundRect(x - 40, 318, 80, 74, 10); g.fill(); g.fillStyle = C.plum; g.fillRect(x - 5, 332, 10, 46); } return c;
-}
-root.Comet.Art = { embers: [C.orange, C.yellow, '#ff4a20'], canvas, disc, star, rays, text, mesas, planet, path, C, lamps, playfield, backglass, Panel, capArt, face, bull, spinnerArt, slingArt, apron, door, glow, rider };
+root.Comet.Art = { canvas, disc, star, rays, text, mesas, planet, path, C, lamps, backglass, Panel, face, bull, spinnerArt, glow, rider };
 })(self);
