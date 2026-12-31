@@ -48,7 +48,8 @@ function buildSolids() {
   line(T.leftTarget.a, T.leftTarget.b, { r: 6, e: .55, on: 'spinTarget' });
 
   // the ramp's side walls at floor level; balls from above roll off its back
-  poly([[338, 446], [341, 380], [363, 361], [385, 380], [388, 446]], { r: 2, e: .3 });
+  // The left side is dead: balls from the bumpers roll off the target bank straight into it, and a livelier wall sent every one of them down the middle
+  poly([[338, 446], [341, 380]], { r: 2, e: .06 }); poly([[341, 380], [363, 361], [385, 380], [388, 446]], { r: 2, e: .3 });
   poly([[235, 486], [235, 420]], { r: 2, e: .3 }); poly([[285, 486], [286, 412]], { r: 2, e: .3 });
   post(T.bull.x, T.bull.y, T.bull.r, { on: 'bull', e: .6, live: false });
   const bull = s.list[s.list.length - 1];

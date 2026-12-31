@@ -40,6 +40,14 @@ for (const i of [0, 1]) {
   ok(b && b.y < 940 && Math.hypot(b.vx, b.vy) < 20, 'ball does not rest on a raised flipper');
 }
 
+// a ball that rolls off the target bank into the side of the canyon ramp must come down where a raised flipper can catch it
+for (let n = 0; n < 60; n++) {
+  const g = new Game(rand); g.start(); g.launched = true; g.saveT = 0; g.flip(1, true);
+  Object.assign(g.balls[0], { x: 255 + rand() * 15, y: 376 + rand() * 4, vx: 240 + rand() * 90, vy: 80 + rand() * 80, auto: false });
+  for (let i = 0; i < 6000; i++) g.step();
+  const b = g.balls[0]; ok(b && b.x > 280 && b.y < 960 && Math.hypot(b.vx, b.vy) < 40, 'a ball off the side of the canyon ramp cannot be caught');
+}
+
 // 3. aim: roll a ball down each inlane and flip at every moment; which shots exist?
 const shots = {};
 for (const side of [0, 1]) for (let d = 0; d < 700; d += 2) {
