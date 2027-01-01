@@ -55,6 +55,17 @@ button:disabled{opacity:.5;cursor:default}
 .sw[aria-pressed=true]::before{background:radial-gradient(circle at 25px 50%,var(--bell) 6px,transparent 6.5px) var(--on)}
 .note{margin-top:12px}
 
+#daily{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+#daily .lab{display:block;margin-bottom:4px}
+#daily .stp{grid-template-columns:44px minmax(0,1fr) 44px}#daily .stp,#str{min-height:52px;width:100%}
+.pt #daily #goal{font-size:16px;white-space:nowrap}
+.pt #daily .met,.pt #daily #str[aria-pressed=true]{background:var(--on);color:var(--bell)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.week button{min-width:0;display:grid;justify-items:center;gap:6px;padding:10px 2px;font-size:14px}
+.week .tube{display:flex;align-items:end;width:22px;height:84px;border-radius:6px;background:var(--fill);overflow:hidden}.week .tube i{width:100%;background:light-dark(#1f63bd,#5b9bf0)}
+.week .num{font-size:24px}
+.tk{position:relative;width:24px;height:24px;border-radius:7px;border:2px solid var(--soft)}.tk.y{background:var(--ink);border-color:var(--ink)}.tk.y::after{content:"";position:absolute;left:6px;top:1px;width:7px;height:12px;border:solid var(--bg);border-width:0 3px 3px 0;transform:rotate(45deg)}
+
 .run{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:16px;align-items:end;text-align:center}
 .run .num{font-size:clamp(104px,27vw,230px);line-height:.85}
 .run .num.long{font-size:clamp(76px,20vw,180px)}
@@ -124,9 +135,10 @@ body.live #toast{bottom:calc(92px + env(safe-area-inset-bottom))}
 @media(max-width:420px){#bar .in{gap:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<header class="band pt" id="top"><div class="in"><h1>ABC kettlebell log</h1><div id="stage"></div></div></header>
+<header class="band pt" id="top"><div class="in"><h1>ABC kettlebell log</h1><div id="daily"></div><div id="stage"></div></div></header>
 <main>
-<section class="band" id="work"><div class="in"><div class="head"><h2 id="wh">Your session</h2><button id="newex">New exercise</button></div><div id="exs"></div></div></section>
+<section class="band" id="work"><div class="in"><div class="head"><h2 id="wh">Your session</h2><button id="wq" aria-label="Add a glass of water" style="white-space:nowrap;margin-left:auto" hidden></button><button id="newex">New exercise</button></div><div id="exs"></div></div></section>
+<section class="band alt" id="dsec"><div class="in"><div class="head"><h2>Daily goals</h2><span class="soft">Last 7 days</span></div><div id="week"></div></div></section>
 <section class="band" id="psec"><div class="in"><div class="head"><h2>Progress</h2><span class="soft">Last 4 weeks</span></div><div id="prog"></div></div></section>
 <section class="band alt" id="lsec"><div class="in"><div class="head"><h2>Log</h2><div class="grid c2"><button id="past">Add past</button><button id="csv">Copy CSV</button></div></div><div id="log"></div>
 <div class="keep"><p id="keep">Your log is stored only on this device. Back it up now and then.</p><div class="grid c2"><button id="backup">Back up</button><button id="restore">Restore</button></div><input type="file" id="file" accept=".json,application/json" aria-label="Backup file" hidden></div></div></section>
@@ -146,7 +158,7 @@ const col=kg=>COL.filter(c=>c[0]<=kg).pop()||COL[0];
 // type: bw = bodyweight (kg is added weight), bar = barbell or dumbbells (kg is the total), kb = kettlebell (kg per bell)
 const ABC={name:'ABC',abc:true,on:true};
 const LIB=[{name:'Kettlebell swing',type:'kb',unit:'rep',bells:1,sides:false,reps:15,kg:24,on:true},ABC,{name:'Pull-up',type:'bw',unit:'rep',bells:1,sides:false,reps:5,kg:0,on:true},{name:'Bench press',type:'bar',unit:'rep',bells:1,sides:false,reps:8,kg:40,on:true}];
-const DEF={set:{bells:2,l:16,r:16,mode:'emom',every:60,target:10,auto:true,sound:true,screen:true},lib:LIB,live:null,form:null,view:'ABC'};
+const DEF={set:{bells:2,l:16,r:16,mode:'emom',every:60,target:10,auto:true,sound:true,screen:true,water:8},lib:LIB,live:null,form:null,view:'ABC'};
 let S=structuredClone(DEF), rows=[], audio=null, lastBeep=null, undo=null, toastT=0, busy=false, shown=20, tweak=false;
 const STAGE=$('stage'), HOME=STAGE.parentNode;
 const n=(v,lo,hi,d=0)=>{v=parseFloat(String(v).replace(',','.'));return isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
@@ -220,6 +232,7 @@ function paint(){
 }
 function beep(f,d){if(!S.set.sound||!audio)return;try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=f;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+d)}catch{}}
 function tick(){
+ if(today&&today!==iso(new Date()))daily();
  const v=S.live,s=S.set,a=v?.abc;if(!v)return;
  if(!a||a.end||!a.run)return paint();
  const e=el(),iv=s.every*1000,em=s.mode==='emom';
@@ -252,19 +265,41 @@ const kgTxt=e=>({bw:'Added kg',bar:'Total kg',kb:e.bells===2?'Kg per bell':'Kg'}
 const toLive=x=>{if(x.abc)return{name:'ABC',abc:true,sets:[]};const l=lastEx(x.name),s=l?.e.sets.at(-1);return{name:x.name,type:x.type,unit:x.unit,bells:x.bells,sides:x.sides,reps:s?+s.reps:x.reps,kg:s?+s.kg:x.kg,sets:[]}};
 const mv=(i,len,nm)=>`<div class="mv"><button id="m-${i}-up" data-mv="${i}" data-to="${i-1}"${i?'':' disabled'} aria-label="Move ${esc(nm)} earlier">↑</button><button id="m-${i}-dn" data-mv="${i}" data-to="${i+1}"${i<len-1?'':' disabled'} aria-label="Move ${esc(nm)} later">↓</button></div>`;
 function work(){
- const v=S.live;document.body.classList.toggle('live',!!v);$('bar').hidden=!v;$('top').hidden=$('psec').hidden=$('lsec').hidden=!!v;
+ const v=S.live;document.body.classList.toggle('live',!!v);$('bar').hidden=!v;$('top').hidden=$('dsec').hidden=$('psec').hidden=$('lsec').hidden=!!v;
+ $('wq').hidden=!v;
  if(!v){
+  $('wh').textContent='Your session';$('newex').textContent='New exercise';
   const abcLast=rows.find(r=>r.abc);
   draw($('exs'),`<div class="plan">${S.lib.map((x,i)=>`<div><button class="pick" id="p-${i}" data-pick="${i}" aria-pressed="${!!x.on}"><span><b>${esc(x.name)}</b><span class="soft">${esc(x.abc?(abcLast?`Last, ${day(abcLast.at)}: ${abcLast.abc.rounds} rounds, ${bn(abcLast.abc)} kg`:'Rounds on the timer'):lastTxt(x.name)||typeTxt(x))}</span></span></button>${mv(i,S.lib.length,x.name)}${x.abc?'':`<button id="pe-${i}" data-lib="${i}" style="padding:0" aria-label="Edit ${esc(x.name)}">Edit</button>`}</div>`).join('')}</div>`);
   return;
  }
- scr();
+ $('wh').textContent='Session';$('newex').textContent='Add';scr();
  const st=(i,k,t,v,d)=>`<div><label class="lab" for="x-${i}-${k}">${t}</label><div class="stp"><button id="x-${i}-${k}-dn" data-i="${i}" data-s="${k}" data-d="-${d}" aria-label="Less">−</button><input id="x-${i}-${k}" data-i="${i}" data-n="${k}" inputmode="decimal" value="${+v}"><button id="x-${i}-${k}-up" data-i="${i}" data-s="${k}" data-d="${d}" aria-label="More">+</button></div></div>`;
  const len=v.ex.length,rest=S.lib.map((x,i)=>[x,i]).filter(([x])=>!v.ex.some(e=>same(e.name,x.name)));
  draw($('exs'),(len?`<div class="cards">${v.ex.map((e,i)=>e.abc?`<div class="card pt" id="abc"><div class="ch"><h3>ABC</h3>${mv(i,len,'ABC')}</div><div id="slot"></div></div>`:`<div class="card"><div class="ch"><div><h3>${esc(e.name)}</h3><p class="soft" style="margin-top:4px">${esc(lastTxt(e.name)||typeTxt(e))}</p></div>${mv(i,len,e.name)}</div><div class="grid c2">${st(i,'reps',(e.unit==='sec'?'Seconds':'Reps')+(e.sides?' per side':''),e.reps,e.unit==='sec'?5:1)}${st(i,'kg',kgTxt(e),e.kg,e.type==='kb'?2:2.5)}</div><button class="dark wide" id="x-${i}-log" data-log="${i}">Log set ${e.sets.length+1}</button>${e.sets.length?`<div class="sets">${e.sets.map((s,j)=>`<button id="x-${i}-s${j}" data-rm="${i}" data-j="${j}" aria-label="Remove set ${j+1}, ${esc(setTxt(e,s))}">${esc(setTxt(e,s))}</button>`).join('')}</div>`:''}</div>`).join('')}</div>`:'<p class="soft">Add an exercise to log its sets.</p>')
  +(rest.length?`<div class="more">${rest.map(([x,i])=>`<button id="ad-${i}" data-add="${i}">Add ${esc(x.name)}</button>`).join('')}</div>`:'')
  +(v.ex.some(e=>e.sets.length)?'<p class="soft foot">Tap a logged set to remove it.</p>':''));
 }
+// Daily goals: glasses of water and stretches, one record per calendar day
+let days={}, today='';
+const ago=i=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);return d};
+const dayOf=k=>({water:0,stretch:false,goal:S.set.water,...days[k]});
+function setDay(k,x){const d={...dayOf(k),...x};try{Store.setDay(k,d);return true}catch{toast('That didn’t save. This browser may be in private mode or out of storage.')}}
+// Days in a row up to today; today itself may still be open
+function streak(ok){let n=0,i=ok(dayOf(iso(ago(0))))?0:1;while(i<3650&&days[iso(ago(i))]&&ok(dayOf(iso(ago(i))))){n++;i++}return n}
+function daily(){
+ today=iso(new Date());const d=dayOf(today),met=d.water>=d.goal;
+ draw($('daily'),`<div><span class="lab">Water</span><div class="stp${met?' met':''}"><button id="w-dn" data-w="-1" aria-label="One glass less"${d.water?'':' disabled'}>−</button><button id="goal" aria-label="${d.water} of ${d.goal} glasses, change"><span class="num">${d.water}</span> of ${d.goal}</button><button id="w-up" data-w="1" aria-label="One glass more">+</button></div></div><div><span class="lab">Stretches</span><button id="str" aria-pressed="${d.stretch}">${d.stretch?'Done today':'Mark done'}</button></div>`);
+ $('wq').textContent=`+ Water ${d.water}/${d.goal}`;
+ const w=streak(x=>x.water>=x.goal),s=streak(x=>x.stretch),row=(n,t)=>n>1?`${t} ${n} days in a row. `:'';
+ draw($('week'),`<div class="week">${[6,5,4,3,2,1,0].map(i=>{const k=iso(ago(i)),x=dayOf(k),n=ago(i).toLocaleDateString(undefined,{weekday:'short'});return `<button id="d-${i}" data-day="${k}" aria-label="${day(ago(i),{weekday:'long'})}: ${x.water} of ${x.goal} glasses, stretches ${x.stretch?'done':'not done'}. Change"><span class="num">${x.water}</span><span class="tube"><i style="height:${Math.min(100,x.water/x.goal*100)}%"></i></span><span class="tk${x.stretch?' y':''}"></span>${i?n:'Today'}</button>`}).join('')}</div><p class="soft foot">${row(w,'Water goal met')}${row(s,'Stretched')}Bars are glasses of water, ticks are stretches. Tap a day to change it.</p>`);
+}
+const sip=n=>{const k=iso(new Date()),w=dayOf(k).water;setDay(k,{water:Math.min(99,Math.max(0,w+n))})};
+const openDay=k=>{const d=dayOf(k);S.form={kind:'day',day:k,water:d.water,stretch:d.stretch,goal:S.set.water};openForm()};
+$('daily').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=iso(new Date());if(b.dataset.w)sip(+b.dataset.w);else if(b.id==='str')setDay(k,{stretch:!dayOf(k).stretch});else openDay(k)});
+$('week').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.day;if(k)openDay(k)});
+$('wq').onclick=()=>{sip(1);toast(`Water: ${dayOf(iso(new Date())).water} of ${dayOf(iso(new Date())).goal}`,()=>sip(-1))};
+
 // Starts the session. The ABC clock starts with it only when ABC is the first step
 function begin(){
  const first=S.lib.find(x=>x.on);sound();
@@ -335,6 +370,9 @@ function openForm(){
   const v=S.live,any=v.abc?.done||logged(v).length;
   h=`<h2 id="dt" tabindex="-1" autofocus>${any?'Save session':'Nothing logged yet'}</h2>`+(any?`<dl style="display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr);gap:6px 14px;margin:0">${dl(done(v))}<dt>Session</dt><dd>${mmss(f.secs*1000)} min</dd></dl>`+eff():'<p>Go back to log some rounds or sets, or discard this session.</p>');
   ok=any?'Save session':'';no='Back to session';extra='<button type="button" class="danger" id="fdrop">Discard session</button>';
+ }else if(f.kind==='day'){
+  const [y,m,d]=f.day.split('-').map(Number),now=f.day===iso(new Date());
+  h=`<h2 id="dt" tabindex="-1" autofocus>${now?'Today':day(new Date(y,m-1,d),{weekday:'long'})}</h2><div class="grid c2">${inp('water','Glasses of water','inputmode="numeric"')}${sel('stretch','Stretches',[[false,'Not done'],[true,'Done']])}</div>${now?inp('goal','Daily goal, in glasses','inputmode="numeric"'):''}`;
  }else if(f.kind==='ex'){
   h=`<h2 id="dt" tabindex="-1" autofocus>${f.i<0?'New exercise':'Edit exercise'}</h2>`+inp('name','Name','autocomplete="off" maxlength="60"')+`<div class="grid c2">${sel('type','Type',[['kb','Kettlebell'],['bar','Barbell or dumbbells'],['bw','Bodyweight']])}${sel('unit','Measured in',[['rep','Reps'],['sec','Seconds']])}${f.type==='kb'?sel('bells','Bells',[[1,'One'],[2,'Two']]):''}${sel('sides','Counted',[[false,'In total'],[true,'Per side']])}</div>`;
   ok=f.i<0?'Add exercise':'Save';if(f.i>=0)extra='<button type="button" class="danger" id="fdel">Remove from list</button>';
@@ -349,7 +387,7 @@ function openForm(){
 }
 function closeForm(){const f=S.form;if(f?.kind==='finish'&&S.live){S.live.rpe=f.rpe;S.live.note=f.note}S.form=null;save();if($('dlg').open)$('dlg').close()}
 $('dlg').addEventListener('cancel',e=>{e.preventDefault();if(!busy)closeForm()});
-$('frm').addEventListener('input',e=>{const f=S.form,d=e.target.dataset;let v=e.target.value;if(d.x){f.ex[d.x][d.y]=v;return save()}const k=d.f;if(!k)return;if(k==='bells')v=+v;if(k==='sides')v=v==='true';f[k]=v;save();if(k==='type'||k==='bells'&&f.kind==='edit')openForm()});
+$('frm').addEventListener('input',e=>{const f=S.form,d=e.target.dataset;let v=e.target.value;if(d.x){f.ex[d.x][d.y]=v;return save()}const k=d.f;if(!k)return;if(k==='bells')v=+v;if(k==='sides'||k==='stretch')v=v==='true';f[k]=v;save();if(k==='type'||k==='bells'&&f.kind==='edit')openForm()});
 $('frm').addEventListener('click',e=>{
  const b=e.target.closest('button'),f=S.form;if(!b||!f||busy)return;const d=b.dataset;
  if(d.eff){f.rpe=+f.rpe===+d.eff?'':+d.eff;openForm()}
@@ -363,9 +401,14 @@ $('frm').addEventListener('click',e=>{
   try{Store.remove(id);closeForm();toast('Session deleted',()=>{try{Store.set(id,raw)}catch{toast('Couldn’t restore it')}})}catch{b.disabled=false;$('ferr').textContent='That didn’t delete. Try again.'}
  }
 });
-function all(){save();screenOn();stage();work();lists();paint()}
+function all(){save();screenOn();daily();stage();work();lists();paint()}
 $('frm').addEventListener('submit',e=>{
  e.preventDefault();if(busy)return;const f=S.form,s=S.set,bad=t=>{$('ferr').textContent=t};
+ if(f.kind==='day'){
+  const now=f.day===iso(new Date()),w=Math.round(n(f.water,0,99)),g=Math.round(n(f.goal,0,99));if(now&&!g)return bad('Enter a goal of at least one glass.');
+  if(!setDay(f.day,{water:w,stretch:!!f.stretch,...(now?{goal:g}:{})}))return;
+  if(now)S.set.water=g;closeForm();daily();return;
+ }
  if(f.kind==='ex'){
   const name=f.name.trim();if(!name)return bad('Name the exercise.');
   if(S.lib.some((x,i)=>i!==f.i&&same(x.name,name)))return bad('That exercise is already in your list.');
@@ -442,20 +485,20 @@ function boot(d){
   if(v&&'done'in v)S.live={began:v.began,rest:0,abc:{acc:v.acc,run:v.run,done:v.done,seen:v.seen,end:false},ex:S.lib.filter(x=>x.on).map(toLive)};
   if(f&&(f.kind==='abc'||f.kind==='lift'))S.form=S.live?null:editForm({...norm(f),id:f.id});
  }
- stage();work();lists();paint();if(S.form)openForm();if(S.live)screenOn();
+ daily();stage();work();lists();paint();if(S.form)openForm();if(S.live)screenOn();
 }
 const show=l=>{rows=l.map(x=>({...norm(x.data),id:x.id,raw:x.data}));lists();if(!S.live){stage();work()}};
-Store.change(show);
+Store.change((l,d)=>{if(d){days=d;daily()}if(l)show(l)});
 // A phone gets the share sheet (Files, iCloud Drive, mail); a computer gets a download
 $('backup').onclick=async()=>{
- if(!rows.length)return toast('Nothing to back up yet');
+ if(!rows.length&&!Object.keys(days).length)return toast('Nothing to back up yet');
  const f=new File([Store.backup()],`abc-log-${iso(new Date())}.json`,{type:'application/json'});
  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('Backup downloaded');
 };
 $('restore').onclick=()=>$('file').click();
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c=Store.restore(await f.text());toast(c?`Restored ${c} ${c===1?'session':'sessions'}`:'Everything in that backup is already here')}catch{toast('That file isn’t a backup of this log')}};
-try{rows=Store.list().map(x=>({...norm(x.data),id:x.id,raw:x.data}))}catch{$('keep').textContent='This browser isn’t letting the app store your log, so sessions can’t be saved here.'}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c=Store.restore(await f.text());const q=(n,w)=>n?`${n} ${w}${n===1?'':'s'}`:'',m=[q(c.sessions,'session'),q(c.days,'day')+(c.days?' of goals':'')].filter(Boolean).join(' and ');toast(m?'Restored '+m:'Everything in that backup is already here')}catch{toast('That file isn’t a backup of this log')}};
+try{days=Store.days();rows=Store.list().map(x=>({...norm(x.data),id:x.id,raw:x.data}))}catch{$('keep').textContent='This browser isn’t letting the app store your log, so sessions can’t be saved here.'}
 boot();
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker'in navigator&&isSecureContext){

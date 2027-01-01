@@ -66,11 +66,23 @@ const TYPES = { '.html': 'text/html', '.svg': 'image/svg+xml', '.js': 'text/java
   await o.click('#fin'); await o.click('#fsave'); assert.equal(await entries(o), 2);
   assert.deepEqual(await o.locator('#exs .pick b').allInnerTexts(), ['Kettlebell swing', 'ABC', 'Pull-up', 'Bench press']);
 
+  // Daily goals: count, tick, change the goal, correct an earlier day, count while training, start again at midnight
+  const water = () => p.textContent('#goal');
+  for (let i = 0; i < 3; i++) await p.click('#w-up'); await p.click('#w-dn'); assert.equal(await water(), '2 of 8');
+  await p.click('#str'); assert.equal(await p.textContent('#str'), 'Done today');
+  await p.click('#goal'); await p.fill('#f-goal', '3'); await p.click('#fsave'); assert.equal(await water(), '2 of 3');
+  await p.click('#d-1'); await p.fill('#f-water', '5'); await p.selectOption('#f-stretch', 'true'); await p.click('#fsave');
+  assert.match(await p.getAttribute('#d-1', 'aria-label'), /5 of 3 glasses, stretches done/); assert.match(await p.textContent('#week'), /Stretched 2 days in a row/);
+  await p.click('#start'); await p.click('#wq'); assert.match(await p.textContent('#wq'), /3\/3/); await shot(p, 'training'); await p.click('#fin'); await p.click('#fdrop');
+  await p.reload(); assert.equal(await water(), '3 of 3'); assert.match(await p.textContent('#week'), /Water goal met 2 days in a row/); await shot(p, 'goals');
+  await p.clock.fastForward(24 * 3600 * 1000); await p.clock.runFor(400); assert.equal(await water(), '0 of 3'); assert.equal(await p.textContent('#str'), 'Mark done'); assert.match(await p.getAttribute('#d-1', 'aria-label'), /3 of 3 glasses, stretches done/);
+
   // Backup, then restore on another device; a second restore adds nothing and a wrong file is refused
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#backup')]), file = await d.path();
   const [c2, q] = await device(); await q.goto(url);
   const put = b => q.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: b });
-  await put(fs.readFileSync(file)); await q.waitForSelector('#log li'); assert.equal(await entries(q), 2);
+  await put(fs.readFileSync(file)); await q.waitForSelector('#log li'); assert.equal(await entries(q), 2); assert.deepEqual(await q.evaluate(() => Object.values(Store.days()).map(d => [d.water, d.stretch])).then(x => x.sort()), [[3, true], [5, true]]);
+  await q.evaluate(() => Store.restore(JSON.stringify({ app: 'abc-kettlebell-log', version: 1, sessions: {} })));
   await put(fs.readFileSync(file)); await q.waitForFunction(() => /already here/.test(tmsg.textContent)); assert.equal(await entries(q), 2);
   await put(Buffer.from('{"a":1}')); await q.waitForFunction(() => /isn’t a backup/.test(tmsg.textContent)); assert.equal(await entries(q), 2);
 
