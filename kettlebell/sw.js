@@ -3,7 +3,7 @@
 // that open copies switch to the new files together.
 // Caches are shared by every app on this domain, so only this app's own old ones are removed, and missing
 // files are put back on each launch in case another app cleared them. The training log is not in here.
-const PREFIX='kettlebell-', VERSION=PREFIX+'4';
+const PREFIX='kettlebell-', VERSION=PREFIX+'5';
 const FILES=['./','index.html','manifest.webmanifest','awake.js','store.js','fonts/fonts.css','fonts/saira-latin.woff2','fonts/saira-extra-condensed-latin.woff2','icons/icon.svg','icons/icon-192.png','icons/apple-touch-icon-abc.png'];
 const fill=async()=>{const c=await caches.open(VERSION);await Promise.all(FILES.map(async f=>{if(!await c.match(f))await c.add(new Request(f,{cache:'reload'}))}))};
 self.addEventListener('install',e=>e.waitUntil(fill().then(()=>self.skipWaiting())));

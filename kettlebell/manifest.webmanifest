@@ -1,7 +1,7 @@
 {
   "name": "ABC kettlebell log",
   "short_name": "ABC log",
-  "description": "Armor Building Complex timer and strength training log.",
+  "description": "Armor Building Complex timer, strength training log and daily water and stretch goals.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
