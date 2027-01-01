@@ -1,6 +1,6 @@
 // ABC kettlebell log checks. Run from anywhere with Node and Playwright installed:
 //   node kettlebell/tests/check.cjs [folder for screenshots]
-// Serves the repository the way GitHub Pages does, then logs a session, reloads, edits, deletes, backs up,
+// Serves the repository the way GitHub Pages does, then logs a session in a chosen order, edits, deletes, backs up,
 // restores on a second device, and opens the app offline after another app has cleared its cache.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const ROOT = path.join(__dirname, '../..'), SHOTS = process.argv[2];
@@ -17,23 +17,54 @@ const TYPES = { '.html': 'text/html', '.svg': 'image/svg+xml', '.js': 'text/java
   const shot = (p, n) => SHOTS && p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true });
   const entries = p => p.locator('#log li').count();
 
-  // A session with ABC and two other exercises, interrupted by a reload
+  // Swings, then ABC, then the rest; the order changes before and during the session, and a reload interrupts it
+  const order = s => p.locator(s).allInnerTexts(), live = '#exs .card h3', plan = '#exs .pick b';
   const [c, p] = await device(); await p.clock.install(); await p.goto(url);
+  assert.deepEqual(await order(plan), ['Kettlebell swing', 'ABC', 'Pull-up', 'Bench press']);
   await shot(p, 'empty');
+  await p.click('#m-3-up'); assert.deepEqual(await order(plan), ['Kettlebell swing', 'ABC', 'Bench press', 'Pull-up']);
+  await p.click('#m-3-up'); await p.reload(); assert.deepEqual(await order(plan), ['Kettlebell swing', 'ABC', 'Pull-up', 'Bench press']);
   for (let i = 0; i < 7; i++) await p.click('#t-dn');
-  await p.click('#start'); await p.clock.runFor(70000); assert.equal(await p.textContent('#cnt'), '1');
+  assert.equal(await p.textContent('#start'), 'Start session'); await p.click('#start');
+  assert.deepEqual(await order(live), ['Kettlebell swing', 'ABC', 'Pull-up', 'Bench press']);
+  await p.click('[data-log="0"]'); await p.clock.runFor(5000); assert.equal(await p.textContent('#b-l'), 'rest');
+  await shot(p, 'session');
+  await p.click('#tweak'); await p.click('#t-up'); await p.click('#t-dn');
+  await p.click('#start'); await p.clock.runFor(70000); assert.equal(await p.textContent('#cnt'), '1'); assert.equal(await p.textContent('#b-l'), 'next round');
+  await shot(p, 'running');
+  await p.click('#m-3-up'); assert.deepEqual(await order(live), ['Kettlebell swing', 'ABC', 'Bench press', 'Pull-up']); assert.equal(await p.textContent('#cnt'), '1');
   await p.click('#minus'); await p.reload(); assert.equal(await p.textContent('#cnt'), '0');
-  await p.clock.runFor(125000); assert.match(await p.textContent('#stage'), /ABC done/);
-  await p.click('[data-log="0"]'); await p.fill('#x-1-kg', '62,5'); await p.click('[data-log="1"]'); await p.click('[data-log="1"]');
+  await p.clock.runFor(125000); assert.match(await p.textContent('#abc'), /Done/);
+  await p.fill('#x-2-kg', '62,5'); await p.click('[data-log="2"]'); await p.click('[data-log="2"]'); await p.click('[data-log="3"]');
+  await shot(p, 'after');
   await p.click('#fin'); await p.click('#e-8'); await p.fill('#f-note', '<b>good</b>'); await p.click('#fsave');
+  const names = () => p.locator('#log li:first-child dt').allInnerTexts();
+  assert.deepEqual(await names(), ['Kettlebell swing', 'ABC', 'Bench press', 'Pull-up']);
+  assert.deepEqual(await order(plan), ['Kettlebell swing', 'ABC', 'Pull-up', 'Bench press']);
   assert.equal(await entries(p), 1); await p.reload(); assert.equal(await entries(p), 1);
   assert.match(await p.innerText('#log'), /2 rounds with 2×16 kg[\s\S]*2 sets of 8 × 62.5 kg[\s\S]*<b>good<\/b>/);
   await shot(p, 'logged');
   // Edit, add a past session, delete and undo
-  await p.click('#log [data-edit]'); await p.fill('#fx-0-sets', '8, 8, 7'); await p.click('#fsave'); assert.match(await p.innerText('#log'), /8, 8, 7/);
+  await p.click('#log [data-edit]'); await p.fill('#fx-2-sets', '8, 8, 7'); await p.click('#fsave'); assert.match(await p.innerText('#log'), /8, 8, 7/);
+  assert.deepEqual(await names(), ['Kettlebell swing', 'ABC', 'Bench press', 'Pull-up']);
   await p.click('#past'); await p.fill('#f-rounds', '12'); await p.fill('#f-date', '2026-12-01'); await p.click('#fsave'); assert.equal(await entries(p), 2);
   await p.locator('#log [data-edit]').first().click(); await p.click('#fdel'); assert.equal(await entries(p), 1); await p.click('#tundo'); assert.equal(await entries(p), 2);
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page is wider than the screen');
+
+  // ABC first starts its clock at once; without ABC the session has none until it is added
+  await p.click('#m-1-up'); assert.equal(await p.textContent('#start'), 'Start ABC'); await p.click('#start'); assert(await p.isVisible('#clk')); await p.click('#fin'); await p.click('#fdrop');
+  await p.click('#p-0'); assert.equal(await p.textContent('#start'), 'Start session'); await p.click('#start'); assert.equal(await p.locator('#abc').count(), 0);
+  await p.click('.more [data-add]'); assert.equal(await p.locator('#abc #start').count(), 1); await p.click('#fin'); await p.click('#fdrop');
+
+  // A phone that used the version before ABC was a step, in the middle of a session
+  const [, o] = await device(); await o.addInitScript(() => { if (localStorage.length) return;
+    const e = (name, type) => ({ name, type, unit: 'rep', bells: 1, sides: false, reps: 5, kg: 20, on: true }), lib = [e('Pull-up', 'bw'), e('Bench press', 'bar'), e('Kettlebell swing', 'kb')];
+    localStorage.setItem('abc-log-v1', JSON.stringify({ set: { bells: 2, l: 20, r: 20, mode: 'emom', every: 60, target: 12, auto: true, sound: true, screen: true }, lib, form: null, view: 'ABC',
+      live: { began: new Date().toISOString(), rest: 0, abc: { acc: 90000, run: 0, done: 1, seen: 1, end: false }, ex: lib.map(x => ({ ...x, sets: [{ reps: 5, kg: 20 }] })) } }));
+    localStorage.setItem('abc-log-sessions-v1', JSON.stringify({ a: { kind: 'session', at: '2026-12-30T10:00:00Z', secs: 60, rpe: 7, note: '', abc: { rounds: 9, bells: 2, l: 20, r: 20, secs: 540 }, ex: [] } })); });
+  await o.goto(url); assert.equal(await o.textContent('#cnt'), '1'); assert.equal(await o.locator('.sets button').count(), 3);
+  await o.click('#fin'); await o.click('#fsave'); assert.equal(await entries(o), 2);
+  assert.deepEqual(await o.locator('#exs .pick b').allInnerTexts(), ['Kettlebell swing', 'ABC', 'Pull-up', 'Bench press']);
 
   // Backup, then restore on another device; a second restore adds nothing and a wrong file is refused
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#backup')]), file = await d.path();
@@ -50,6 +81,6 @@ const TYPES = { '.html': 'text/html', '.svg': 'image/svg+xml', '.js': 'text/java
   assert.deepEqual(errors, []);
   await new Promise(r => { server.close(r); server.closeAllConnections(); });
   await q.reload(); assert.equal(await entries(q), 2); assert(await q.evaluate(() => document.fonts.load('800 30px "Saira Extra Condensed"').then(f => f.length)));
-  await q.click('#start'); assert(await q.isVisible('#clk'));
+  await q.click('#start'); assert(await q.isVisible('#abc #start'));
   console.log('All checks passed'); await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
